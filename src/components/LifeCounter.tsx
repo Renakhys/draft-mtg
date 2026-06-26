@@ -38,7 +38,8 @@ export function LifeCounter({ onDelta, disabled }: Props) {
   };
 
   return (
-    <View style={styles.container}>
+    // StyleSheet.absoluteFill usato come valore prop (non spread in StyleSheet.create)
+    <View style={[StyleSheet.absoluteFill, styles.container]}>
       {/* Zona tap superiore → +1 (o +5 long press) */}
       <Pressable
         style={({ pressed }) => [styles.zone, pressed && { backgroundColor: colors.text + '10' }]}
@@ -68,7 +69,6 @@ export function LifeCounter({ onDelta, disabled }: Props) {
 
 const styles = StyleSheet.create({
   container: {
-    ...StyleSheet.absoluteFill,
     flexDirection: 'column',
   },
   zone: {

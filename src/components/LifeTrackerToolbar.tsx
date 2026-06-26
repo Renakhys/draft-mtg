@@ -6,7 +6,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../hooks/useTheme';
 
@@ -19,39 +18,39 @@ interface Props {
 }
 
 export function LifeTrackerToolbar({ onUndo, onNumpad, onReset, canUndo, timerLabel }: Props) {
-  const { colors, spacing, radius } = useTheme();
+  const { colors } = useTheme();
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
 
-  const barWidth = useSharedValue(36);
-  const barOpacity = useSharedValue(0);
+  const barWidth = useSharedValue(40);
 
   const toggle = () => {
     const next = !expanded;
     setExpanded(next);
-    barWidth.value = withSpring(next ? 280 : 36, { damping: 18, stiffness: 200 });
-    barOpacity.value = withTiming(next ? 1 : 0, { duration: 180 });
+    barWidth.value = withSpring(next ? 288 : 40, { damping: 20, stiffness: 220 });
   };
 
+  // Solo la larghezza è animata — nessun riferimento a stato React nel worklet
   const barStyle = useAnimatedStyle(() => ({
     width: barWidth.value,
-    opacity: expanded ? 1 : barOpacity.value,
   }));
 
-  const actionsStyle = useAnimatedStyle(() => ({
-    opacity: barOpacity.value,
-  }));
-
-  const btn = (icon: string, onPress: () => void, disabled = false) => (
+  const btn = (icon: string, label: string, onPress: () => void, color?: string, disabled = false) => (
     <Pressable
+      key={icon}
       onPress={onPress}
       disabled={disabled}
+      hitSlop={4}
       style={({ pressed }) => [
         styles.actionBtn,
-        { opacity: disabled ? 0.3 : pressed ? 0.6 : 1 },
+        { opacity: disabled ? 0.25 : pressed ? 0.55 : 1 },
       ]}
     >
-      <SymbolView name={icon as any} size={20} tintColor={disabled ? colors.textMuted : colors.text} />
+      <SymbolView
+        name={icon as any}
+        size={19}
+        tintColor={color ?? (disabled ? colors.textMuted : colors.text)}
+      />
     </Pressable>
   );
 
@@ -64,7 +63,7 @@ export function LifeTrackerToolbar({ onUndo, onNumpad, onReset, canUndo, timerLa
             backgroundColor: colors.surface,
             borderColor: colors.border,
             shadowColor: '#000',
-            shadowOpacity: 0.4,
+            shadowOpacity: 0.45,
             shadowRadius: 8,
             shadowOffset: { width: 0, height: 2 },
             elevation: 8,
@@ -72,34 +71,24 @@ export function LifeTrackerToolbar({ onUndo, onNumpad, onReset, canUndo, timerLa
           barStyle,
         ]}
       >
-        {/* Pulsante centrale toggle */}
-        <Pressable onPress={toggle} style={styles.toggleBtn} hitSlop={8}>
+        {/* Toggle button — sempre visibile */}
+        <Pressable onPress={toggle} style={styles.toggleBtn} hitSlop={10}>
           <SymbolView
             name={expanded ? 'xmark' : 'ellipsis'}
-            size={16}
+            size={15}
             tintColor={colors.accent}
           />
         </Pressable>
 
-        {/* Azioni — visibili solo quando espanso */}
+        {/* Azioni — montate immediatamente, clippate dalla larghezza animata */}
         {expanded && (
-          <Animated.View style={[styles.actions, actionsStyle]}>
-            {btn('arrow.uturn.backward', () => { onUndo(); toggle(); }, !canUndo)}
-            {btn('textformat.123', () => { onNumpad(); toggle(); })}
+          <View style={styles.actions}>
+            {btn('arrow.uturn.backward', 'Undo', () => { onUndo(); toggle(); }, undefined, !canUndo)}
+            {btn('textformat.123', 'Numpad', () => { onNumpad(); toggle(); })}
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
-            <Pressable
-              onPress={() => { onReset(); toggle(); }}
-              style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.6 : 1 }]}
-            >
-              <SymbolView name="arrow.counterclockwise" size={20} tintColor={colors.warning} />
-            </Pressable>
-            <Pressable
-              onPress={() => router.back()}
-              style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.6 : 1 }]}
-            >
-              <SymbolView name="xmark.circle" size={20} tintColor={colors.danger} />
-            </Pressable>
-          </Animated.View>
+            {btn('arrow.counterclockwise', 'Reset', () => { onReset(); toggle(); }, colors.warning)}
+            {btn('xmark.circle', 'Esci', () => router.back(), colors.danger)}
+          </View>
         )}
       </Animated.View>
     </View>
@@ -112,21 +101,21 @@ const styles = StyleSheet.create({
     top: '50%',
     left: 0,
     right: 0,
-    marginTop: -18,
+    marginTop: -20,
     alignItems: 'center',
     zIndex: 100,
   },
   bar: {
-    height: 36,
-    borderRadius: 18,
+    height: 40,
+    borderRadius: 20,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     overflow: 'hidden',
   },
   toggleBtn: {
-    width: 36,
-    height: 36,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -135,17 +124,17 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingRight: 4,
+    paddingRight: 6,
   },
   actionBtn: {
-    width: 40,
-    height: 36,
+    width: 42,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
   divider: {
     width: 1,
     height: 20,
-    marginHorizontal: 4,
+    marginHorizontal: 2,
   },
 });
