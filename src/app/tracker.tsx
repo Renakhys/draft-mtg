@@ -16,6 +16,7 @@ import { LifePanel } from '../components/LifePanel';
 import { LifeTrackerToolbar } from '../components/LifeTrackerToolbar';
 import { ThemedText } from '../components/ThemedText';
 import { useTheme } from '../hooks/useTheme';
+import { useShakeUndo } from '../hooks/useShakeUndo';
 import { resolveBackground, useLifeTrackerStore } from '../store/lifeTrackerStore';
 import { DEFAULT_GAME_CONFIG, GameConfig } from '../types/lifeTracker';
 
@@ -358,6 +359,8 @@ export default function TrackerScreen() {
 
   const timerLabel = formatTimer(session?.elapsedMs ?? 0);
   const canUndo = (session?.undoStack.length ?? 0) > 0;
+
+  useShakeUndo(undo, !!session && !hasWinner);
 
   if (!session && !showConfig) return <View style={{ flex: 1, backgroundColor: '#0A0A0F' }} />;
 

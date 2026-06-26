@@ -1,6 +1,7 @@
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -47,55 +48,110 @@ function PanelBg({ bg }: { bg: PanelBackground }) {
   );
 }
 
-export function LifePanel({ player, onDelta, onNameChange, onBackgroundLongPress, isCritical, isDead }: Props) {
+export function LifePanel({
+  player,
+  onDelta,
+  onNameChange,
+  onBackgroundLongPress,
+  isCritical,
+  isDead,
+}: Props) {
   const { colors, typography } = useTheme();
   const [pendingDelta, setPendingDelta] = useState<number | null>(null);
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(player.name);
 
-  const criticalOpacity = useSharedValue(1);
-
-  if (isCritical && !isDead) {
-    criticalOpacity.value = withRepeat(
-      withSequence(withTiming(0.3, { duration: 400 }), withTiming(1, { duration: 400 })),
-      -1,
-      true
-    );
-  } else {
-    criticalOpacity.value = withTiming(1, { duration: 200 });
-  }
+  // ── Bordo critico pulsante ────────────────────────────────────────────────
+  const criticalOpacity = useSharedValue(0);
+  useEffect(() => {
+    if (isCritical && !isDead) {
+      criticalOpacity.value = withRepeat(
+        withSequence(withTiming(1, { duration: 350 }), withTiming(0.2, { duration: 350 })),
+        -1,
+        true
+      );
+    } else {
+      criticalOpacity.value = withTiming(0, { duration: 200 });
+    }
+  }, [isCritical, isDead]);
 
   const criticalBorderStyle = useAnimatedStyle(() => ({
     opacity: criticalOpacity.value,
   }));
 
+  // ── Thanos snap: dissolve quando isDead diventa true ─────────────────────
+  const snapOpacity = useSharedValue(1);
+  const flashOpacity = useSharedValue(0);
+  const prevDead = useRef(false);
+
+  useEffect(() => {
+    if (isDead && !prevDead.current) {
+      prevDead.current = true;
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      // Flash rosso → dissolvenza del contenuto
+      flashOpacity.value = withSequence(
+        withTiming(0.85, { duration: 80 }),
+        withTiming(0.5, { duration: 120 }),
+        withTiming(0.75, { duration: 80 }),
+        withTiming(0, { duration: 600 })
+      );
+      snapOpacity.value = withSequence(
+        withTiming(1, { duration: 300 }),
+        withTiming(0.15, { duration: 900 })
+      );
+    }
+    if (!isDead) {
+      prevDead.current = false;
+      snapOpacity.value = withTiming(1, { duration: 200 });
+      flashOpacity.value = 0;
+    }
+  }, [isDead]);
+
+  const snapStyle = useAnimatedStyle(() => ({ opacity: snapOpacity.value }));
+  const flashStyle = useAnimatedStyle(() => ({
+    opacity: flashOpacity.value,
+    backgroundColor: '#E74C3C',
+  }));
+
+  // ── Delta accumulation ────────────────────────────────────────────────────
+  const deltaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const accDelta = useRef(0);
+
   const handleDelta = (delta: number) => {
     onDelta(delta);
-    setPendingDelta(prev => (prev ?? 0) + delta);
-    setTimeout(() => setPendingDelta(null), 1600);
+    accDelta.current += delta;
+    setPendingDelta(accDelta.current);
+    if (deltaTimer.current) clearTimeout(deltaTimer.current);
+    deltaTimer.current = setTimeout(() => {
+      setPendingDelta(null);
+      accDelta.current = 0;
+    }, 1600);
   };
 
   return (
     <Pressable style={styles.container} onLongPress={onBackgroundLongPress} delayLongPress={600}>
       {/* Sfondo */}
-      <PanelBg bg={player.background} />
+      <Animated.View style={[StyleSheet.absoluteFillObject, snapStyle]}>
+        <PanelBg bg={player.background} />
+      </Animated.View>
 
       {/* Overlay scuro per leggibilità */}
       <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
 
-      {/* Bordo critico pulsante */}
-      {isCritical && !isDead && (
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFillObject,
-            { borderWidth: 3, borderColor: '#E74C3C', borderRadius: 0 },
-            criticalBorderStyle,
-          ]}
-          pointerEvents="none"
-        />
-      )}
+      {/* Flash rosso morte */}
+      <Animated.View style={[StyleSheet.absoluteFillObject, flashStyle]} pointerEvents="none" />
 
-      {/* Tap zones sopra tutto */}
+      {/* Bordo critico pulsante */}
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFillObject,
+          { borderWidth: 3, borderColor: '#E74C3C' },
+          criticalBorderStyle,
+        ]}
+        pointerEvents="none"
+      />
+
+      {/* Tap zones */}
       <LifeCounter onDelta={handleDelta} disabled={isDead} />
 
       {/* Delta overlay */}
@@ -107,6 +163,13 @@ export function LifePanel({ player, onDelta, onNameChange, onBackgroundLongPress
           {player.life}
         </ThemedText>
       </View>
+
+      {/* Skull se morto */}
+      {isDead && (
+        <View style={styles.skullContainer} pointerEvents="none">
+          <ThemedText style={{ fontSize: 32 }}>💀</ThemedText>
+        </View>
+      )}
 
       {/* Nome in basso */}
       <View style={styles.nameRow} pointerEvents="box-none">
@@ -168,6 +231,11 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 12,
     letterSpacing: -2,
+  },
+  skullContainer: {
+    position: 'absolute',
+    top: 16,
+    right: 16,
   },
   nameRow: {
     position: 'absolute',
