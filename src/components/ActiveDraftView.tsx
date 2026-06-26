@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import type { DeckColorField } from './DeckColorPicker';
 import { MatchCard } from './MatchCard';
 import { SectionCard } from './SectionCard';
@@ -12,6 +13,7 @@ import { useTheme } from '../hooks/useTheme';
 import { generatePairings, standingsFromMatches, standingsFromStats } from '../lib/draftEngine';
 import { useDraftStore } from '../store/draftStore';
 import { usePlayerStore } from '../store/playerStore';
+import { useLifeTrackerStore } from '../store/lifeTrackerStore';
 import type { Draft } from '../types/types';
 
 const H_PAD = 6 as const;
@@ -25,6 +27,8 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
     updateMatch, addRoundWithMatches, completeRound, uncompleteRound,
     deleteRound, completeDraft, upsertDeck,
   } = useDraftStore();
+  const router = useRouter();
+  const trackerSession = useLifeTrackerStore(s => s.session);
   const insets = useSafeAreaInsets();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -126,6 +130,46 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
       if (roundConcluded) setRoundConcluded(false);
     } finally {
       setUndoingRound(false);
+    }
+  };
+
+  const buildColorsString = (playerId: number): string => {
+    const deck = draftDecks.find(d => d.player_id === playerId);
+    if (!deck) return '';
+    return (['is_white', 'is_blue', 'is_black', 'is_red', 'is_green'] as const)
+      .filter(f => deck[f])
+      .join(',');
+  };
+
+  const handleTrackerPress = (matchId: number, p1Id: number, p2Id: number) => {
+    const p1 = playerMap.get(p1Id);
+    const p2 = playerMap.get(p2Id);
+    const params: Record<string, string> = {
+      p1: p1?.name ?? 'Player 1',
+      p2: p2?.name ?? 'Player 2',
+    };
+    const p1Avatar = p1?.profile_customization?.avatar_url;
+    const p2Avatar = p2?.profile_customization?.avatar_url;
+    if (p1Avatar) params.p1Avatar = p1Avatar;
+    if (p2Avatar) params.p2Avatar = p2Avatar;
+    const p1Colors = buildColorsString(p1Id);
+    const p2Colors = buildColorsString(p2Id);
+    if (p1Colors) params.p1Colors = p1Colors;
+    if (p2Colors) params.p2Colors = p2Colors;
+
+    const navigate = () => router.push({ pathname: '/tracker' as any, params });
+
+    if (trackerSession?.active) {
+      Alert.alert(
+        'Partita in corso',
+        'C\'è già una sessione attiva. Resettarla e iniziarne una nuova?',
+        [
+          { text: 'Annulla', style: 'cancel' },
+          { text: 'Resetta', style: 'destructive', onPress: navigate },
+        ]
+      );
+    } else {
+      navigate();
     }
   };
 
@@ -265,6 +309,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
                             player2CropY={playerMap.get(match.player_2_id)?.profile_customization?.crop_y}
                             onSave={updateMatch}
                             readonly={round.id !== lastRound?.id || roundConcluded}
+                            onTrackerPress={() => handleTrackerPress(match.id, match.player_1_id, match.player_2_id)}
                           />
                         ))}
                         {isLastCompleted && !addingRound && (
