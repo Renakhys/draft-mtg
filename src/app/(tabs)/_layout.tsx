@@ -1,9 +1,11 @@
-import { Tabs } from "expo-router";
+import { Tabs, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
+import { Pressable } from "react-native";
 import { useTheme } from "../../hooks/useTheme";
 
 export default function TabLayout() {
   const { colors } = useTheme();
+  const router = useRouter();
 
   return (
     <Tabs
@@ -51,6 +53,22 @@ export default function TabLayout() {
           title: "Componenti",
           tabBarIcon: ({ color, size }) => (
             <SymbolView name="slider.horizontal.3" size={size} tintColor={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="tracker-tab"
+        options={{
+          title: "Tracker",
+          tabBarIcon: ({ color, size }) => (
+            <SymbolView name="heart.fill" size={size} tintColor={color} />
+          ),
+          tabBarButton: (props) => (
+            <Pressable
+              {...props}
+              onPress={() => router.push('/tracker')}
+              style={props.style}
+            />
           ),
         }}
       />

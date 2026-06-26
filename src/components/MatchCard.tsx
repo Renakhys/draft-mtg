@@ -18,6 +18,7 @@ interface Props {
   player2CropX?: number | null;
   player2CropY?: number | null;
   onSave: (matchId: number, score1: number, score2: number) => Promise<void>;
+  onTrackerPress?: () => void;
   readonly?: boolean;
 }
 
@@ -29,7 +30,7 @@ function incrementScore(current: number, other: number): number {
   return next;
 }
 
-export function MatchCard({ match, player1Name, player2Name, player1AvatarUrl, player1CropX, player1CropY, player2AvatarUrl, player2CropX, player2CropY, onSave, readonly = false }: Props) {
+export function MatchCard({ match, player1Name, player2Name, player1AvatarUrl, player1CropX, player1CropY, player2AvatarUrl, player2CropX, player2CropY, onSave, onTrackerPress, readonly = false }: Props) {
   const { colors, spacing, radius } = useTheme();
   const [score1, setScore1] = useState(match.score_1);
   const [score2, setScore2] = useState(match.score_2);
@@ -192,19 +193,24 @@ export function MatchCard({ match, player1Name, player2Name, player1AvatarUrl, p
           )}
         </Pressable>
 
-        {/* VS badge — absolutely centered over the seam, doesn't occupy space */}
+        {/* VS badge — absolutely centered over the seam */}
         <View
-          pointerEvents="none"
           style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' }}
+          pointerEvents="box-none"
         >
-          <View style={{
-            borderWidth: 1,
-            borderColor: colors.accent + '55',
-            backgroundColor: colors.surface,
-            paddingHorizontal: 5,
-            paddingVertical: 3,
-            borderRadius: 3,
-          }}>
+          <Pressable
+            onPress={onTrackerPress}
+            disabled={!onTrackerPress}
+            hitSlop={8}
+            style={({ pressed }) => ({
+              borderWidth: 1,
+              borderColor: colors.accent + (onTrackerPress ? '99' : '55'),
+              backgroundColor: pressed ? colors.accent + '30' : colors.surface,
+              paddingHorizontal: onTrackerPress ? 7 : 5,
+              paddingVertical: onTrackerPress ? 4 : 3,
+              borderRadius: 4,
+            })}
+          >
             <ThemedText style={{
               fontSize: 9,
               fontWeight: '900',
@@ -214,7 +220,7 @@ export function MatchCard({ match, player1Name, player2Name, player1AvatarUrl, p
             }}>
               VS
             </ThemedText>
-          </View>
+          </Pressable>
         </View>
 
       </View>

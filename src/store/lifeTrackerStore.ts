@@ -1,0 +1,173 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import {
+  CounterField,
+  DEFAULT_GAME_CONFIG,
+  GameConfig,
+  LifeEvent,
+  LifeTrackerSession,
+  MANA_COLOR_HEX,
+  PanelBackground,
+  PRESET_GRADIENTS,
+  PlayerState,
+} from '../types/lifeTracker';
+
+const UNDO_LIMIT = 20;
+
+function makePlayer(name: string, background: PanelBackground, life: number): PlayerState {
+  return { name, life, poison: 0, energy: 0, experience: 0, commanderDamage: {}, background };
+}
+
+function defaultPlayers(config: GameConfig): PlayerState[] {
+  return Array.from({ length: config.playerCount }, (_, i) => {
+    const bg: PanelBackground = { type: 'gradient', colors: PRESET_GRADIENTS[i % PRESET_GRADIENTS.length] };
+    return makePlayer(`Giocatore ${i + 1}`, bg, config.startingLife);
+  });
+}
+
+export function resolveBackground(
+  avatarUrl: string | undefined,
+  colorsString: string | undefined,
+  playerIndex: number
+): PanelBackground {
+  if (avatarUrl) return { type: 'scryfall', uri: avatarUrl };
+
+  if (colorsString) {
+    const flags = colorsString.split(',').filter(Boolean);
+    const hexes = flags.map(f => MANA_COLOR_HEX[f]).filter(Boolean);
+    if (hexes.length === 1) return { type: 'color', value: hexes[0] };
+    if (hexes.length >= 2) return { type: 'gradient', colors: [hexes[0], hexes[1]] };
+  }
+
+  return { type: 'gradient', colors: PRESET_GRADIENTS[playerIndex % PRESET_GRADIENTS.length] };
+}
+
+interface LifeTrackerState {
+  session: LifeTrackerSession | null;
+  startSession: (config: GameConfig) => void;
+  startSessionWithPlayers: (
+    config: GameConfig,
+    playerData: Array<{ name: string; background: PanelBackground }>
+  ) => void;
+  resetSession: () => void;
+  applyDelta: (playerId: number, delta: number, field: CounterField) => void;
+  undo: () => void;
+  setBackground: (playerId: number, background: PanelBackground) => void;
+  setName: (playerId: number, name: string) => void;
+  tick: (ms: number) => void;
+}
+
+export const useLifeTrackerStore = create<LifeTrackerState>()(
+  persist(
+    (set, get) => ({
+      session: null,
+
+      startSession(config) {
+        set({
+          session: {
+            config,
+            players: defaultPlayers(config),
+            log: [],
+            undoStack: [],
+            startedAt: Date.now(),
+            elapsedMs: 0,
+            active: true,
+          },
+        });
+      },
+
+      startSessionWithPlayers(config, playerData) {
+        const players = playerData.map(({ name, background }) =>
+          makePlayer(name, background, config.startingLife)
+        );
+        set({
+          session: {
+            config,
+            players,
+            log: [],
+            undoStack: [],
+            startedAt: Date.now(),
+            elapsedMs: 0,
+            active: true,
+          },
+        });
+      },
+
+      resetSession() {
+        const { session } = get();
+        if (!session) return;
+        set({
+          session: {
+            ...session,
+            players: session.players.map(p => ({
+              ...p,
+              life: session.config.startingLife,
+              poison: 0,
+              energy: 0,
+              experience: 0,
+              commanderDamage: {},
+            })),
+            log: [],
+            undoStack: [],
+            startedAt: Date.now(),
+            elapsedMs: 0,
+            active: true,
+          },
+        });
+      },
+
+      applyDelta(playerId, delta, field) {
+        const { session } = get();
+        if (!session) return;
+
+        const event: LifeEvent = { playerId, delta, field, timestamp: Date.now() };
+        const players = session.players.map((p, i) => {
+          if (i !== playerId) return p;
+          return { ...p, [field]: Math.max(0, p[field] + delta) };
+        });
+
+        const undoStack = [...session.undoStack, event].slice(-UNDO_LIMIT);
+        set({ session: { ...session, players, log: [...session.log, event], undoStack } });
+      },
+
+      undo() {
+        const { session } = get();
+        if (!session || session.undoStack.length === 0) return;
+
+        const undoStack = [...session.undoStack];
+        const last = undoStack.pop()!;
+        const players = session.players.map((p, i) => {
+          if (i !== last.playerId) return p;
+          return { ...p, [last.field]: Math.max(0, p[last.field] - last.delta) };
+        });
+
+        set({ session: { ...session, players, undoStack } });
+      },
+
+      setBackground(playerId, background) {
+        const { session } = get();
+        if (!session) return;
+        const players = session.players.map((p, i) => (i === playerId ? { ...p, background } : p));
+        set({ session: { ...session, players } });
+      },
+
+      setName(playerId, name) {
+        const { session } = get();
+        if (!session) return;
+        const players = session.players.map((p, i) => (i === playerId ? { ...p, name } : p));
+        set({ session: { ...session, players } });
+      },
+
+      tick(ms) {
+        const { session } = get();
+        if (!session || !session.active) return;
+        set({ session: { ...session, elapsedMs: session.elapsedMs + ms } });
+      },
+    }),
+    {
+      name: 'life-tracker-store',
+      storage: createJSONStorage(() => AsyncStorage),
+    }
+  )
+);
