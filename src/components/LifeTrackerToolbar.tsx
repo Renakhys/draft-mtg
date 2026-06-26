@@ -1,14 +1,15 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../hooks/useTheme';
+import { ThemedText } from './ThemedText';
 
 interface Props {
+  p1Name: string;
+  p2Name: string;
+  onRenamePlayer: (index: number) => void;
+  onBgPlayer: (index: number) => void;
   onUndo: () => void;
   onNumpad: () => void;
   onReset: () => void;
@@ -16,141 +17,234 @@ interface Props {
   timerLabel: string;
 }
 
-// Icone cross-platform in testo/emoji
-const ICONS = {
-  toggle_closed: '···',
-  toggle_open:   '✕',
-  undo:          '↩',
-  numpad:        '123',
-  reset:         '↺',
-  exit:          '✕',
-};
-
-export function LifeTrackerToolbar({ onUndo, onNumpad, onReset, canUndo, timerLabel }: Props) {
+export function LifeTrackerToolbar({
+  p1Name, p2Name, onRenamePlayer, onBgPlayer,
+  onUndo, onNumpad, onReset, canUndo, timerLabel,
+}: Props) {
   const { colors } = useTheme();
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
+  const cardOpacity = useSharedValue(0);
 
-  const barWidth = useSharedValue(44);
-
-  const toggle = () => {
-    const next = !expanded;
-    setExpanded(next);
-    barWidth.value = withSpring(next ? 300 : 44, { damping: 20, stiffness: 220 });
+  const open = () => {
+    setExpanded(true);
+    cardOpacity.value = withTiming(1, { duration: 160 });
   };
 
-  const barStyle = useAnimatedStyle(() => ({
-    width: barWidth.value,
-  }));
+  const close = () => {
+    setExpanded(false);
+    cardOpacity.value = 0;
+  };
 
-  const btn = (
-    icon: string,
-    onPress: () => void,
-    color?: string,
-    disabled = false,
-  ) => (
-    <Pressable
-      key={icon}
-      onPress={onPress}
-      disabled={disabled}
-      hitSlop={6}
-      style={({ pressed }) => [
-        styles.actionBtn,
-        { opacity: disabled ? 0.25 : pressed ? 0.5 : 1 },
-      ]}
-    >
-      <Text style={[styles.actionIcon, { color: color ?? colors.text }]}>{icon}</Text>
-    </Pressable>
+  const doAndClose = (fn: () => void) => { close(); fn(); };
+
+  const cardStyle = useAnimatedStyle(() => ({ opacity: cardOpacity.value }));
+
+  const PlayerCol = ({ index, name }: { index: number; name: string }) => (
+    <View style={styles.playerCol}>
+      <ThemedText numberOfLines={1} style={[styles.playerName, { color: colors.textMuted }]}>
+        {name}
+      </ThemedText>
+      <View style={styles.playerBtns}>
+        <Pressable
+          style={[styles.iconBtn, { borderColor: colors.border, backgroundColor: colors.background }]}
+          onPress={() => doAndClose(() => onRenamePlayer(index))}
+        >
+          <Text style={styles.btnIcon}>✏</Text>
+          <Text style={[styles.btnLabel, { color: colors.textMuted }]}>Nome</Text>
+        </Pressable>
+        <Pressable
+          style={[styles.iconBtn, { borderColor: colors.border, backgroundColor: colors.background }]}
+          onPress={() => doAndClose(() => onBgPlayer(index))}
+        >
+          <Text style={styles.btnIcon}>🖼</Text>
+          <Text style={[styles.btnLabel, { color: colors.textMuted }]}>Sfondo</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 
   return (
-    <View style={styles.container} pointerEvents="box-none">
-      <Animated.View
-        style={[
-          styles.bar,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.borderStrong,
-            shadowColor: '#000',
-            shadowOpacity: 0.5,
-            shadowRadius: 10,
-            shadowOffset: { width: 0, height: 3 },
-            elevation: 10,
-          },
-          barStyle,
-        ]}
-      >
-        {/* Toggle — sempre visibile */}
-        <Pressable onPress={toggle} style={styles.toggleBtn} hitSlop={12}>
-          <Text style={[styles.toggleIcon, { color: colors.accent }]}>
-            {expanded ? ICONS.toggle_open : ICONS.toggle_closed}
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      {/* Toggle pill — sempre visibile */}
+      <View style={styles.pillContainer} pointerEvents="box-none">
+        <Pressable
+          onPress={expanded ? close : open}
+          hitSlop={14}
+          style={[
+            styles.pill,
+            {
+              backgroundColor: colors.surface,
+              borderColor: expanded ? colors.accent : colors.borderStrong,
+              elevation: 8,
+              shadowColor: '#000',
+              shadowOpacity: 0.4,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 2 },
+            },
+          ]}
+        >
+          <Text style={[styles.pillText, { color: colors.accent }]}>
+            {expanded ? '✕' : '···'}
           </Text>
         </Pressable>
+      </View>
 
-        {/* Azioni — visibili solo quando espanso, mostrate subito */}
-        {expanded && (
-          <View style={styles.actions}>
-            {btn(ICONS.undo,   () => { onUndo();   toggle(); }, undefined, !canUndo)}
-            {btn(ICONS.numpad, () => { onNumpad(); toggle(); })}
-            <View style={[styles.divider, { backgroundColor: colors.border }]} />
-            {btn(ICONS.reset,  () => { onReset();  toggle(); }, colors.warning)}
-            {btn(ICONS.exit,   () => router.back(), colors.danger)}
-          </View>
-        )}
-      </Animated.View>
+      {/* Card espansa */}
+      {expanded && (
+        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+          <Animated.View
+            style={[styles.cardWrapper, cardStyle]}
+            pointerEvents="box-none"
+          >
+            <View
+              style={[
+                styles.card,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.borderStrong,
+                  elevation: 16,
+                  shadowColor: '#000',
+                  shadowOpacity: 0.6,
+                  shadowRadius: 16,
+                  shadowOffset: { width: 0, height: 4 },
+                },
+              ]}
+            >
+              {/* Riga giocatori */}
+              <View style={styles.playerRow}>
+                <PlayerCol index={0} name={p1Name} />
+                <View style={[styles.vDivider, { backgroundColor: colors.border }]} />
+                <PlayerCol index={1} name={p2Name} />
+              </View>
+
+              <View style={[styles.hDivider, { backgroundColor: colors.border }]} />
+
+              {/* Azioni di gioco */}
+              <View style={styles.gameRow}>
+                <Pressable
+                  disabled={!canUndo}
+                  onPress={() => doAndClose(onUndo)}
+                  style={[styles.gameBtn, { opacity: canUndo ? 1 : 0.25 }]}
+                >
+                  <Text style={[styles.gameIcon, { color: colors.text }]}>↩</Text>
+                  <Text style={[styles.gameLabel, { color: colors.textMuted }]}>Undo</Text>
+                </Pressable>
+
+                <Pressable onPress={() => doAndClose(onNumpad)} style={styles.gameBtn}>
+                  <Text style={[styles.gameIcon, { color: colors.text }]}>123</Text>
+                  <Text style={[styles.gameLabel, { color: colors.textMuted }]}>Numpad</Text>
+                </Pressable>
+
+                <Pressable onPress={() => doAndClose(onReset)} style={styles.gameBtn}>
+                  <Text style={[styles.gameIcon, { color: colors.warning }]}>↺</Text>
+                  <Text style={[styles.gameLabel, { color: colors.textMuted }]}>Reset</Text>
+                </Pressable>
+
+                <Pressable onPress={() => router.back()} style={styles.gameBtn}>
+                  <Text style={[styles.gameIcon, { color: colors.danger }]}>✕</Text>
+                  <Text style={[styles.gameLabel, { color: colors.textMuted }]}>Esci</Text>
+                </Pressable>
+              </View>
+            </View>
+          </Animated.View>
+        </View>
+      )}
     </View>
   );
 }
 
+const CARD_WIDTH = 288;
+
 const styles = StyleSheet.create({
-  container: {
+  pillContainer: {
     position: 'absolute',
-    top: '50%',
-    left: 0,
-    right: 0,
-    marginTop: -22,
+    top: 0, left: 0, right: 0, bottom: 0,
     alignItems: 'center',
-    zIndex: 100,
+    justifyContent: 'center',
   },
-  bar: {
-    height: 44,
-    borderRadius: 22,
+  pill: {
+    width: 52,
+    height: 32,
+    borderRadius: 16,
     borderWidth: 1,
-    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pillText: {
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: 3,
+  },
+  cardWrapper: {
+    position: 'absolute',
+    top: 0, left: 0, right: 0, bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  card: {
+    width: CARD_WIDTH,
+    borderRadius: 20,
+    borderWidth: 1,
     overflow: 'hidden',
   },
-  toggleBtn: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  toggleIcon: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 2,
-  },
-  actions: {
-    flex: 1,
+  playerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    paddingRight: 8,
+    padding: 16,
+    gap: 12,
   },
-  actionBtn: {
-    width: 44,
-    height: 44,
+  playerCol: {
+    flex: 1,
+    gap: 8,
+  },
+  playerName: {
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.3,
+  },
+  playerBtns: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  iconBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    gap: 3,
+  },
+  btnIcon: {
+    fontSize: 18,
+  },
+  btnLabel: {
+    fontSize: 9,
+    fontWeight: '500',
+  },
+  vDivider: {
+    width: 1,
+  },
+  hDivider: {
+    height: 1,
+  },
+  gameRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+  },
+  gameBtn: {
     alignItems: 'center',
     justifyContent: 'center',
+    width: 56,
+    gap: 4,
   },
-  actionIcon: {
-    fontSize: 18,
-    fontWeight: '600',
+  gameIcon: {
+    fontSize: 20,
+    fontWeight: '700',
   },
-  divider: {
-    width: 1,
-    height: 22,
-    marginHorizontal: 2,
+  gameLabel: {
+    fontSize: 9,
+    fontWeight: '500',
   },
 });

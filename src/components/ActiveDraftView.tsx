@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import type { DeckColorField } from './DeckColorPicker';
@@ -13,7 +13,6 @@ import { useTheme } from '../hooks/useTheme';
 import { generatePairings, standingsFromMatches, standingsFromStats } from '../lib/draftEngine';
 import { useDraftStore } from '../store/draftStore';
 import { usePlayerStore } from '../store/playerStore';
-import { useLifeTrackerStore } from '../store/lifeTrackerStore';
 import type { Draft } from '../types/types';
 
 const H_PAD = 6 as const;
@@ -28,7 +27,6 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
     deleteRound, completeDraft, upsertDeck,
   } = useDraftStore();
   const router = useRouter();
-  const trackerSession = useLifeTrackerStore(s => s.session);
   const insets = useSafeAreaInsets();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -157,20 +155,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
     if (p1Colors) params.p1Colors = p1Colors;
     if (p2Colors) params.p2Colors = p2Colors;
 
-    const navigate = () => router.push({ pathname: '/tracker' as any, params });
-
-    if (trackerSession?.active) {
-      Alert.alert(
-        'Partita in corso',
-        'C\'è già una sessione attiva. Resettarla e iniziarne una nuova?',
-        [
-          { text: 'Annulla', style: 'cancel' },
-          { text: 'Resetta', style: 'destructive', onPress: navigate },
-        ]
-      );
-    } else {
-      navigate();
-    }
+    router.push({ pathname: '/tracker' as any, params });
   };
 
   const toggleRound = (roundId: number) => {

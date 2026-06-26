@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -20,7 +20,6 @@ interface Props {
   player: PlayerState;
   onDelta: (delta: number) => void;
   onCounterDelta: (field: CounterField, delta: number) => void;
-  onNameChange: (name: string) => void;
   onBackgroundLongPress: () => void;
   isCritical: boolean;
   isDead: boolean;
@@ -53,15 +52,12 @@ export function LifePanel({
   player,
   onDelta,
   onCounterDelta,
-  onNameChange,
   onBackgroundLongPress,
   isCritical,
   isDead,
 }: Props) {
-  const { colors, typography } = useTheme();
+  const { typography } = useTheme();
   const [pendingDelta, setPendingDelta] = useState<number | null>(null);
-  const [editingName, setEditingName] = useState(false);
-  const [nameInput, setNameInput] = useState(player.name);
 
   // ── Bordo critico pulsante ────────────────────────────────────────────────
   const criticalOpacity = useSharedValue(0);
@@ -204,43 +200,20 @@ export function LifePanel({
         <SecondaryCounters player={player} onDelta={onCounterDelta} />
       </View>
 
-      <View style={styles.nameRow} pointerEvents="box-none">
-        {editingName ? (
-          <TextInput
-            value={nameInput}
-            onChangeText={setNameInput}
-            onBlur={() => {
-              onNameChange(nameInput.trim() || player.name);
-              setEditingName(false);
-            }}
-            autoFocus
-            style={{
-              color: '#FAFAFA',
-              fontSize: typography.size.md,
-              fontWeight: typography.weight.semibold,
-              borderBottomWidth: 1,
-              borderBottomColor: colors.accent,
-              minWidth: 80,
-              textAlign: 'center',
-            }}
-          />
-        ) : (
-          <Pressable onPress={() => { setNameInput(player.name); setEditingName(true); }}>
-            <ThemedText
-              numberOfLines={1}
-              style={{
-                color: '#FAFAFACC',
-                fontSize: typography.size.md,
-                fontWeight: typography.weight.semibold,
-                textShadowColor: 'rgba(0,0,0,0.8)',
-                textShadowOffset: { width: 0, height: 1 },
-                textShadowRadius: 4,
-              }}
-            >
-              {player.name}
-            </ThemedText>
-          </Pressable>
-        )}
+      <View style={styles.nameRow} pointerEvents="none">
+        <ThemedText
+          numberOfLines={1}
+          style={{
+            color: '#FAFAFACC',
+            fontSize: typography.size.md,
+            fontWeight: typography.weight.semibold,
+            textShadowColor: 'rgba(0,0,0,0.8)',
+            textShadowOffset: { width: 0, height: 1 },
+            textShadowRadius: 4,
+          }}
+        >
+          {player.name}
+        </ThemedText>
       </View>
 
       {/* 7. Delta overlay — dopo il contenuto statico, non sopra gli effetti */}
@@ -287,7 +260,6 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 12,
     letterSpacing: -2,
-    backgroundColor: 'red',
   },
   skullContainer: {
     position: 'absolute',

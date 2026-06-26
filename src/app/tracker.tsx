@@ -1,7 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -29,6 +28,87 @@ function formatTimer(ms: number): string {
   const m = Math.floor(totalSec / 60).toString().padStart(2, '0');
   const s = (totalSec % 60).toString().padStart(2, '0');
   return `${m}:${s}`;
+}
+
+// ─── Confirm modal ───────────────────────────────────────────────────────────
+
+function ConfirmModal({
+  title, body, confirmLabel = 'Conferma', cancelLabel = 'Annulla', danger = false,
+  onCancel, onConfirm,
+}: {
+  title: string; body: string; confirmLabel?: string; cancelLabel?: string;
+  danger?: boolean; onCancel: () => void; onConfirm: () => void;
+}) {
+  const { colors, spacing, radius, typography } = useTheme();
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
+      <Pressable style={styles.modalBackdrop} onPress={onCancel}>
+        <Pressable style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius['2xl'] }]}>
+          <ThemedText style={{ fontSize: typography.size.xl, fontWeight: typography.weight.bold, marginBottom: spacing['2'] }}>
+            {title}
+          </ThemedText>
+          <ThemedText style={{ color: colors.textMuted, marginBottom: spacing['6'], lineHeight: 22 }}>
+            {body}
+          </ThemedText>
+          <Pressable
+            onPress={onConfirm}
+            style={[styles.modalBtn, { backgroundColor: danger ? '#E74C3C' : colors.accent, borderRadius: radius.lg, marginBottom: spacing['3'] }]}
+          >
+            <ThemedText style={{ color: '#fff', fontWeight: typography.weight.bold }}>
+              {confirmLabel}
+            </ThemedText>
+          </Pressable>
+          <Pressable
+            onPress={onCancel}
+            style={[styles.modalBtn, { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg }]}
+          >
+            <ThemedText style={{ color: colors.textMuted }}>{cancelLabel}</ThemedText>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+// ─── Rename modal ─────────────────────────────────────────────────────────────
+
+function RenameModal({
+  playerName, onSave, onClose,
+}: { playerName: string; onSave: (name: string) => void; onClose: () => void }) {
+  const { colors, spacing, radius, typography } = useTheme();
+  const [value, setValue] = useState(playerName);
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <Pressable style={styles.numpadBackdrop} onPress={onClose} />
+        <View style={[styles.numpadSheet, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+          <ThemedText style={{ fontWeight: typography.weight.semibold, marginBottom: spacing['4'] }}>
+            Rinomina giocatore
+          </ThemedText>
+          <TextInput
+            value={value}
+            onChangeText={setValue}
+            autoFocus
+            selectTextOnFocus
+            returnKeyType="done"
+            onSubmitEditing={() => { onSave(value.trim() || playerName); onClose(); }}
+            style={{
+              borderWidth: 1, borderColor: colors.accent, borderRadius: radius.md,
+              paddingHorizontal: spacing['4'], paddingVertical: spacing['3'],
+              color: colors.text, fontSize: typography.size.xl,
+              marginBottom: spacing['4'],
+            }}
+          />
+          <Pressable
+            onPress={() => { onSave(value.trim() || playerName); onClose(); }}
+            style={[styles.startBtn, { backgroundColor: colors.accent, borderRadius: radius.lg }]}
+          >
+            <ThemedText style={{ color: '#0A0A0F', fontWeight: typography.weight.bold }}>Salva</ThemedText>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
 }
 
 // ─── Config modal ────────────────────────────────────────────────────────────
@@ -295,6 +375,10 @@ export default function TrackerScreen() {
   const [showConfig, setShowConfig] = useState(false);
   const [showNumpad, setShowNumpad] = useState(false);
   const [bgPickerPlayer, setBgPickerPlayer] = useState<number | null>(null);
+  const [renamePlayerIdx, setRenamePlayerIdx] = useState<number | null>(null);
+  const [confirmConfig, setConfirmConfig] = useState<{
+    title: string; body: string; confirmLabel: string; onConfirm: () => void;
+  } | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Avvio timer
@@ -322,14 +406,12 @@ export default function TrackerScreen() {
     };
 
     if (session && session.active) {
-      Alert.alert(
-        'Partita in corso',
-        'Vuoi resettare la partita precedente e iniziarne una nuova?',
-        [
-          { text: 'Continua partita', style: 'cancel' },
-          { text: 'Sì, nuova partita', style: 'destructive', onPress: () => launch(true) },
-        ]
-      );
+      setConfirmConfig({
+        title: 'Partita in corso',
+        body: 'Resettare la sessione attuale e iniziarne una nuova?',
+        confirmLabel: 'Nuova partita',
+        onConfirm: () => launch(true),
+      });
     } else {
       launch(false);
     }
@@ -346,10 +428,12 @@ export default function TrackerScreen() {
   };
 
   const handleReset = () => {
-    Alert.alert('Ricomincia', 'Resettare la partita con la stessa configurazione?', [
-      { text: 'Annulla', style: 'cancel' },
-      { text: 'Ricomincia', onPress: resetSession },
-    ]);
+    setConfirmConfig({
+      title: 'Ricomincia',
+      body: 'Resettare la partita con la stessa configurazione?',
+      confirmLabel: 'Ricomincia',
+      onConfirm: resetSession,
+    });
   };
 
   const handleNewGame = () => setShowConfig(true);
@@ -368,6 +452,18 @@ export default function TrackerScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#0A0A0F' }}>
+      {/* Confirm modal — fuori da session block, funziona anche all'apertura */}
+      {confirmConfig && (
+        <ConfirmModal
+          title={confirmConfig.title}
+          body={confirmConfig.body}
+          confirmLabel={confirmConfig.confirmLabel}
+          danger
+          onCancel={() => setConfirmConfig(null)}
+          onConfirm={() => { const fn = confirmConfig.onConfirm; setConfirmConfig(null); fn(); }}
+        />
+      )}
+
       {showConfig ? (
         <SafeAreaView style={{ flex: 1 }}>
           <ConfigModal onStart={handleConfigStart} />
@@ -380,7 +476,6 @@ export default function TrackerScreen() {
               player={session.players[1]}
               onDelta={d => applyDelta(1, d, 'life')}
               onCounterDelta={(field, d) => applyDelta(1, d, field)}
-              onNameChange={name => setName(1, name)}
               onBackgroundLongPress={() => setBgPickerPlayer(1)}
               isCritical={session.players[1].life <= CRITICAL_THRESHOLD && session.players[1].life > 0}
               isDead={session.players[1].life <= 0 || session.players[1].poison >= 10}
@@ -393,7 +488,6 @@ export default function TrackerScreen() {
               player={session.players[0]}
               onDelta={d => applyDelta(0, d, 'life')}
               onCounterDelta={(field, d) => applyDelta(0, d, field)}
-              onNameChange={name => setName(0, name)}
               onBackgroundLongPress={() => setBgPickerPlayer(0)}
               isCritical={session.players[0].life <= CRITICAL_THRESHOLD && session.players[0].life > 0}
               isDead={session.players[0].life <= 0 || session.players[0].poison >= 10}
@@ -402,6 +496,10 @@ export default function TrackerScreen() {
 
           {/* Toolbar centrale */}
           <LifeTrackerToolbar
+            p1Name={session.players[0].name}
+            p2Name={session.players[1].name}
+            onRenamePlayer={setRenamePlayerIdx}
+            onBgPlayer={setBgPickerPlayer}
             onUndo={undo}
             onNumpad={() => setShowNumpad(true)}
             onReset={handleReset}
@@ -432,6 +530,15 @@ export default function TrackerScreen() {
               playerName={session.players[bgPickerPlayer].name}
               onSelect={bg => setBackground(bgPickerPlayer, bg)}
               onClose={() => setBgPickerPlayer(null)}
+            />
+          )}
+
+          {/* Rename modal */}
+          {renamePlayerIdx !== null && (
+            <RenameModal
+              playerName={session.players[renamePlayerIdx].name}
+              onSave={name => setName(renamePlayerIdx, name)}
+              onClose={() => setRenamePlayerIdx(null)}
             />
           )}
         </>
@@ -466,6 +573,23 @@ const styles = StyleSheet.create({
   startBtn: {
     width: '100%',
     paddingVertical: 14,
+    alignItems: 'center',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 32,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 320,
+    padding: 28,
+    borderWidth: 1,
+  },
+  modalBtn: {
+    paddingVertical: 13,
     alignItems: 'center',
   },
   numpadBackdrop: {
