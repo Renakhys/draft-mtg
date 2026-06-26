@@ -1,7 +1,7 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -266,106 +266,6 @@ function ConfigModal({ onStart }: { onStart: (config: GameConfig) => void }) {
   );
 }
 
-// ─── Numpad modal ────────────────────────────────────────────────────────────
-
-function NumpadModal({
-  visible,
-  onClose,
-  onApply,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  onApply: (playerId: number, delta: number) => void;
-}) {
-  const { colors, spacing, radius, typography } = useTheme();
-  const [value, setValue] = useState('');
-  const [targetPlayer, setTargetPlayer] = useState(0);
-
-  const apply = (sign: 1 | -1) => {
-    const n = parseInt(value, 10);
-    if (!n || n <= 0) return;
-    onApply(targetPlayer, sign * n);
-    setValue('');
-    onClose();
-  };
-
-  return (
-    <Modal visible={visible} transparent statusBarTranslucent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <Pressable style={styles.numpadBackdrop} onPress={onClose} />
-        <View style={[styles.numpadSheet, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-          <ThemedText style={{ marginBottom: spacing['4'], fontWeight: typography.weight.semibold }}>
-            Inserisci valore
-          </ThemedText>
-
-          <View style={{ flexDirection: 'row', gap: spacing['2'], marginBottom: spacing['4'] }}>
-            {[0, 1].map(i => (
-              <Pressable
-                key={i}
-                onPress={() => setTargetPlayer(i)}
-                style={[
-                  styles.playerToggle,
-                  {
-                    borderRadius: radius.md,
-                    borderColor: targetPlayer === i ? colors.accent : colors.border,
-                    backgroundColor: targetPlayer === i ? colors.accent + '20' : 'transparent',
-                  },
-                ]}
-              >
-                <ThemedText style={{ color: targetPlayer === i ? colors.accent : colors.textMuted }}>
-                  Giocatore {i + 1}
-                </ThemedText>
-              </Pressable>
-            ))}
-          </View>
-
-          <TextInput
-            value={value}
-            onChangeText={v => setValue(v.replace(/[^0-9]/g, ''))}
-            keyboardType="number-pad"
-            placeholder="0"
-            placeholderTextColor={colors.textMuted}
-            autoFocus
-            style={{
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: radius.md,
-              paddingHorizontal: spacing['4'],
-              paddingVertical: spacing['3'],
-              color: colors.text,
-              fontSize: typography.size['3xl'],
-              fontWeight: typography.weight.bold,
-              textAlign: 'center',
-              marginBottom: spacing['4'],
-            }}
-          />
-
-          <View style={{ flexDirection: 'row', gap: spacing['3'] }}>
-            <Pressable
-              onPress={() => apply(-1)}
-              style={[styles.applyBtn, { backgroundColor: '#E74C3C', borderRadius: radius.lg }]}
-            >
-              <ThemedText style={{ color: '#fff', fontWeight: typography.weight.bold, fontSize: typography.size.lg }}>
-                − Togli
-              </ThemedText>
-            </Pressable>
-            <Pressable
-              onPress={() => apply(1)}
-              style={[styles.applyBtn, { backgroundColor: '#2ECC71', borderRadius: radius.lg }]}
-            >
-              <ThemedText style={{ color: '#0A0A0F', fontWeight: typography.weight.bold, fontSize: typography.size.lg }}>
-                + Aggiungi
-              </ThemedText>
-            </Pressable>
-          </View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
-}
 
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
@@ -378,8 +278,7 @@ export default function TrackerScreen() {
     p1Colors?: string;
     p2Colors?: string;
   }>();
-  const router = useRouter();
-  const { colors } = useTheme();
+  useKeepAwake();
 
   const session = useLifeTrackerStore(s => s.session);
   const startSession = useLifeTrackerStore(s => s.startSession);
@@ -392,7 +291,7 @@ export default function TrackerScreen() {
   const tick = useLifeTrackerStore(s => s.tick);
 
   const [showConfig, setShowConfig] = useState(false);
-  const [showNumpad, setShowNumpad] = useState(false);
+  const [toolbarExpanded, setToolbarExpanded] = useState(false);
   const [editPlayer, setEditPlayer] = useState<number | null>(null);
   const [confirmConfig, setConfirmConfig] = useState<{
     title: string; body: string; confirmLabel: string; onConfirm: () => void;
@@ -490,6 +389,7 @@ export default function TrackerScreen() {
               onBackgroundLongPress={() => setEditPlayer(1)}
               isCritical={session.players[1].life <= CRITICAL_THRESHOLD && session.players[1].life > 0}
               isDead={session.players[1].life <= 0 || session.players[1].poison >= 10}
+              showCounterOverlay={toolbarExpanded}
             />
           </View>
 
@@ -502,6 +402,7 @@ export default function TrackerScreen() {
               onBackgroundLongPress={() => setEditPlayer(0)}
               isCritical={session.players[0].life <= CRITICAL_THRESHOLD && session.players[0].life > 0}
               isDead={session.players[0].life <= 0 || session.players[0].poison >= 10}
+              showCounterOverlay={toolbarExpanded}
             />
           </View>
 
@@ -509,17 +410,10 @@ export default function TrackerScreen() {
           <LifeTrackerToolbar
             onPlayerEdit={() => setEditPlayer(0)}
             onUndo={undo}
-            onNumpad={() => setShowNumpad(true)}
             onReset={handleReset}
+            onExpandedChange={setToolbarExpanded}
             canUndo={canUndo}
             timerLabel={timerLabel}
-          />
-
-          {/* Numpad */}
-          <NumpadModal
-            visible={showNumpad}
-            onClose={() => setShowNumpad(false)}
-            onApply={(pid, delta) => applyDelta(pid, delta, 'life')}
           />
 
           {/* Player edit modal (nome + sfondo Scryfall) */}

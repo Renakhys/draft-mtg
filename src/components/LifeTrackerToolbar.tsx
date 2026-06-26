@@ -7,17 +7,17 @@ import { useTheme } from '../hooks/useTheme';
 interface Props {
   onPlayerEdit: () => void;
   onUndo: () => void;
-  onNumpad: () => void;
   onReset: () => void;
+  onExpandedChange: (expanded: boolean) => void;
   canUndo: boolean;
   timerLabel: string;
 }
 
-const EXPANDED_W = 320;
+const EXPANDED_W = 280;
 const PILL_H = 44;
 
 export function LifeTrackerToolbar({
-  onPlayerEdit, onUndo, onNumpad, onReset, canUndo,
+  onPlayerEdit, onUndo, onReset, onExpandedChange, canUndo,
 }: Props) {
   const { colors } = useTheme();
   const router = useRouter();
@@ -27,6 +27,7 @@ export function LifeTrackerToolbar({
   const toggle = () => {
     const next = !expanded;
     setExpanded(next);
+    onExpandedChange(next);
     barWidth.value = withTiming(next ? EXPANDED_W : PILL_H, { duration: 200 });
   };
 
@@ -73,16 +74,15 @@ export function LifeTrackerToolbar({
           <Btn label="↩" onPress={() => doClose(onUndo)} disabled={!canUndo} />
         </View>
 
-        {/* Centro: toggle — stesso punto sia da chiuso che da aperto */}
+        {/* Centro: toggle */}
         <Pressable onPress={toggle} style={styles.center} hitSlop={10}>
           <Text style={[styles.ico, { color: IC, letterSpacing: expanded ? 0 : 3 }]}>
             {expanded ? '✕' : '···'}
           </Text>
         </Pressable>
 
-        {/* Lato destro: numpad + reset + esci */}
+        {/* Lato destro: reset + esci */}
         <View style={styles.right}>
-          <Btn label="123" onPress={() => doClose(onNumpad)} />
           <Btn label="↺" onPress={() => doClose(onReset)} />
           <Btn label="←" onPress={() => router.back()} />
         </View>
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
   wrap: {
     position: 'absolute',
     top: '50%',
-    left: '50%',         // ancora al centro schermo
+    left: '50%',
     marginTop: -(PILL_H / 2),
     zIndex: 100,
   },

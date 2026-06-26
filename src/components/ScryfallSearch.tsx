@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Dimensions, FlatList, Pressable, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Dimensions, FlatList, Keyboard, Pressable, TextInput, View } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 import { ThemedText } from './ThemedText';
 
@@ -23,8 +23,17 @@ export function ScryfallSearch({ onSelect, bottomPadding = 0 }: Props) {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [results, setResults] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  const inputRef = useRef<TextInput>(null);
   const autocompleteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidHide', () => {
+      inputRef.current?.blur();
+      setSuggestions([]);
+    });
+    return () => sub.remove();
+  }, []);
 
   const H_PAD = spacing['4'];
   const tileSize = (SCREEN_WIDTH - H_PAD * 2 - GAP * (COLS - 1)) / COLS;
@@ -119,6 +128,7 @@ export function ScryfallSearch({ onSelect, bottomPadding = 0 }: Props) {
         }}
       >
         <TextInput
+          ref={inputRef}
           style={{
             flex: 1,
             paddingVertical: spacing['3'],

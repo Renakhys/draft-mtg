@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -13,8 +13,22 @@ import Animated, {
 import { useTheme } from '../hooks/useTheme';
 import { CounterField, PanelBackground, PlayerState } from '../types/lifeTracker';
 import { DeltaOverlay } from './DeltaOverlay';
-import { SecondaryCounters } from './SecondaryCounters';
 import { ThemedText } from './ThemedText';
+
+const SCREEN_W = Dimensions.get('window').width;
+
+type SecondaryField = Extract<CounterField, 'poison' | 'energy' | 'experience'>;
+
+const SECONDARY_COUNTERS: ReadonlyArray<{
+  field: SecondaryField;
+  label: string;
+  icon: string;
+  alertAt?: number;
+}> = [
+  { field: 'poison', label: 'Veleno', icon: '☠', alertAt: 10 },
+  { field: 'energy', label: 'Energia', icon: '⚡' },
+  { field: 'experience', label: 'Esperienza', icon: '✦' },
+];
 
 interface Props {
   player: PlayerState;
@@ -23,6 +37,7 @@ interface Props {
   onBackgroundLongPress: () => void;
   isCritical: boolean;
   isDead: boolean;
+  showCounterOverlay: boolean;
 }
 
 function PanelBg({ bg }: { bg: PanelBackground }) {
@@ -55,9 +70,16 @@ export function LifePanel({
   onBackgroundLongPress,
   isCritical,
   isDead,
+  showCounterOverlay,
 }: Props) {
   const { typography } = useTheme();
   const [pendingDelta, setPendingDelta] = useState<number | null>(null);
+  const [counterPage, setCounterPage] = useState(0);
+
+  // Reset carousel al primo contatore ad ogni apertura
+  useEffect(() => {
+    if (showCounterOverlay) setCounterPage(0);
+  }, [showCounterOverlay]);
 
   // ── Bordo critico pulsante ────────────────────────────────────────────────
   const criticalOpacity = useSharedValue(0);
@@ -86,7 +108,6 @@ export function LifePanel({
     if (isDead && !prevDead.current) {
       prevDead.current = true;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      // Flash rosso → dissolvenza del contenuto
       flashOpacity.value = withSequence(
         withTiming(0.85, { duration: 80 }),
         withTiming(0.5, { duration: 120 }),
@@ -151,8 +172,11 @@ export function LifePanel({
       {/* 2. Overlay scuro */}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
 
-      {/* 3. Tap zones — prime nel DOM, quindi sotto il contenuto visivo */}
-      <View style={[StyleSheet.absoluteFill, { flexDirection: 'column' }]}>
+      {/* 3. Tap zones vita — disabilitate quando il carousel è visibile */}
+      <View
+        style={[StyleSheet.absoluteFill, { flexDirection: 'column' }]}
+        pointerEvents={showCounterOverlay ? 'none' : 'box-none'}
+      >
         <Pressable
           style={({ pressed }) => [styles.zone, pressed && { backgroundColor: 'rgba(255,255,255,0.06)' }]}
           onPress={() => { handleDelta(1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
@@ -169,34 +193,96 @@ export function LifePanel({
         />
       </View>
 
-      {/* 4. Frecce hint (sopra i Pressable, pointerEvents none) */}
-      <View style={[StyleSheet.absoluteFill, { flexDirection: 'column' }]} pointerEvents="none">
-        <View style={styles.zone}>
-          <ThemedText style={styles.zoneHint}>▲</ThemedText>
+      {/* 4. Frecce hint — nascoste quando il carousel è aperto */}
+      {!showCounterOverlay && (
+        <View style={[StyleSheet.absoluteFill, { flexDirection: 'column' }]} pointerEvents="none">
+          <View style={styles.zone}>
+            <ThemedText style={styles.zoneHint}>▲</ThemedText>
+          </View>
+          <View style={styles.zone}>
+            <ThemedText style={styles.zoneHint}>▼</ThemedText>
+          </View>
         </View>
-        <View style={styles.zone}>
-          <ThemedText style={styles.zoneHint}>▼</ThemedText>
+      )}
+
+      {/* 5. Vita al centro — nascosta quando il carousel è aperto */}
+      {!showCounterOverlay && (
+        <View style={styles.lifeContainer} pointerEvents="none">
+          <Text style={[styles.lifeText, { color: isDead ? '#E74C3C' : '#FAFAFA' }]}>
+            {player.life}
+          </Text>
         </View>
-      </View>
+      )}
 
-      {/* 5. Vita al centro — dopo i Pressable → sopra nel DOM → visibile */}
-      <View style={styles.lifeContainer} pointerEvents="none">
-        <Text style={[styles.lifeText, { color: isDead ? '#E74C3C' : '#FAFAFA' }]}>
-          {player.life}
-        </Text>
-      </View>
-
-      {/* 6. Skull, contatori, nome */}
-      {isDead && (
+      {/* 6. Skull */}
+      {isDead && !showCounterOverlay && (
         <View style={styles.skullContainer} pointerEvents="none">
           <ThemedText style={{ fontSize: 32 }}>💀</ThemedText>
         </View>
       )}
 
-      <View style={styles.countersRow} pointerEvents="box-none">
-        <SecondaryCounters player={player} onDelta={onCounterDelta} />
-      </View>
+      {/* 7. Carousel contatori secondari — visibile quando il menu è aperto */}
+      {showCounterOverlay && (
+        <View style={[StyleSheet.absoluteFill, styles.counterOverlay]}>
+          <ScrollView
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            style={styles.counterScroll}
+            onMomentumScrollEnd={(e) => {
+              const page = Math.round(e.nativeEvent.contentOffset.x / SCREEN_W);
+              setCounterPage(page);
+            }}
+          >
+            {SECONDARY_COUNTERS.map(({ field, label, icon, alertAt }) => {
+              const value = player[field] as number;
+              const isAlert = alertAt !== undefined && value >= alertAt;
+              return (
+                <View key={field} style={[styles.counterPage, { width: SCREEN_W }]}>
+                  <Text style={[styles.counterIcon, { color: isAlert ? '#E74C3C' : '#FFFFFF88' }]}>
+                    {icon}
+                  </Text>
+                  <Text style={[styles.counterLabel, { color: isAlert ? '#E74C3CCC' : '#FFFFFF55' }]}>
+                    {label}
+                  </Text>
+                  <Text style={[styles.counterValue, { color: isAlert ? '#E74C3C' : '#FAFAFA' }]}>
+                    {value}
+                  </Text>
+                  {isAlert && (
+                    <Text style={styles.counterAlertText}>⚠ limite: {alertAt}</Text>
+                  )}
+                  <View style={styles.counterBtns}>
+                    <Pressable
+                      onPress={() => { onCounterDelta(field, -1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                      style={({ pressed }) => [styles.counterBtn, { opacity: pressed ? 0.5 : 1 }]}
+                    >
+                      <Text style={styles.counterBtnText}>−</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => { onCounterDelta(field, 1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                      style={({ pressed }) => [styles.counterBtn, { opacity: pressed ? 0.5 : 1 }]}
+                    >
+                      <Text style={styles.counterBtnText}>+</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              );
+            })}
+          </ScrollView>
 
+          {/* Indicatore di pagina */}
+          <View style={styles.counterDots}>
+            {SECONDARY_COUNTERS.map((_, i) => (
+              <View
+                key={i}
+                style={[styles.counterDot, counterPage === i && styles.counterDotActive]}
+              />
+            ))}
+          </View>
+        </View>
+      )}
+
+      {/* 8. Nome — sempre visibile, anche con il carousel aperto */}
       <View style={styles.nameRow} pointerEvents="none">
         <ThemedText
           numberOfLines={1}
@@ -213,10 +299,10 @@ export function LifePanel({
         </ThemedText>
       </View>
 
-      {/* 7. Delta overlay — dopo il contenuto statico, non sopra gli effetti */}
+      {/* 9. Delta overlay */}
       <DeltaOverlay delta={pendingDelta} />
 
-      {/* 8. Effetti visivi — ultimi nel DOM, sopra tutto */}
+      {/* 10. Effetti visivi — ultimi nel DOM, sopra tutto */}
       <Animated.View
         style={[StyleSheet.absoluteFill, { borderWidth: 3, borderColor: '#E74C3C' }, criticalBorderStyle]}
         pointerEvents="none"
@@ -263,18 +349,80 @@ const styles = StyleSheet.create({
     top: 16,
     right: 16,
   },
-  countersRow: {
-    position: 'absolute',
-    bottom: 44,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-  },
   nameRow: {
     position: 'absolute',
     bottom: 10,
     left: 0,
     right: 0,
     alignItems: 'center',
+  },
+  // ── Counter overlay ────────────────────────────────────────────────────────
+  counterOverlay: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(10,10,15,0.82)',
+  },
+  counterScroll: {
+    flexGrow: 0,
+  },
+  counterPage: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 20,
+    gap: 6,
+  },
+  counterIcon: {
+    fontSize: 36,
+  },
+  counterLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+  },
+  counterValue: {
+    fontSize: 80,
+    fontWeight: '900',
+    lineHeight: 88,
+  },
+  counterAlertText: {
+    fontSize: 11,
+    color: '#E74C3C',
+  },
+  counterBtns: {
+    flexDirection: 'row',
+    gap: 24,
+    marginTop: 16,
+  },
+  counterBtn: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF30',
+    backgroundColor: '#FFFFFF12',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  counterBtnText: {
+    fontSize: 32,
+    fontWeight: '300',
+    color: '#FFFFFF',
+    lineHeight: 40,
+  },
+  counterDots: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 16,
+  },
+  counterDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#FFFFFF30',
+  },
+  counterDotActive: {
+    width: 20,
+    backgroundColor: '#FFFFFFCC',
   },
 });
