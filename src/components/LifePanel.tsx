@@ -13,7 +13,6 @@ import Animated, {
 import { useTheme } from '../hooks/useTheme';
 import { CounterField, PanelBackground, PlayerState } from '../types/lifeTracker';
 import { DeltaOverlay } from './DeltaOverlay';
-import { LifeCounter } from './LifeCounter';
 import { SecondaryCounters } from './SecondaryCounters';
 import { ThemedText } from './ThemedText';
 
@@ -118,6 +117,7 @@ export function LifePanel({
 
   // ── Delta accumulation ────────────────────────────────────────────────────
   const deltaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const repeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const accDelta = useRef(0);
 
   const handleDelta = (delta: number) => {
@@ -131,56 +131,71 @@ export function LifePanel({
     }, 1600);
   };
 
+  const startRepeat = (delta: number) => {
+    if (isDead) return;
+    handleDelta(delta);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    repeatRef.current = setInterval(() => {
+      handleDelta(delta);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }, 120);
+  };
+
+  const stopRepeat = () => {
+    if (repeatRef.current) { clearInterval(repeatRef.current); repeatRef.current = null; }
+  };
+
   return (
     <Pressable style={styles.container} onLongPress={onBackgroundLongPress} delayLongPress={600}>
-      {/* Sfondo */}
-      <Animated.View style={[StyleSheet.absoluteFill, snapStyle]}>
+
+      {/* zIndex 0-1: sfondi */}
+      <Animated.View style={[StyleSheet.absoluteFill, styles.z0, snapStyle]}>
         <PanelBg bg={player.background} />
       </Animated.View>
+      <View style={[StyleSheet.absoluteFill, styles.z1, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
 
-      {/* Overlay scuro per leggibilità */}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
+      {/* zIndex 2: tap zones (ricevono i touch, ma sotto il testo) */}
+      <View style={[StyleSheet.absoluteFill, styles.z2, { flexDirection: 'column' }]}>
+        <Pressable
+          style={({ pressed }) => [styles.zone, pressed && { backgroundColor: 'rgba(255,255,255,0.06)' }]}
+          onPress={() => { if (!isDead) { handleDelta(1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } }}
+          onLongPress={() => startRepeat(5)}
+          onPressOut={stopRepeat}
+          delayLongPress={300}
+          disabled={isDead}
+        >
+          <ThemedText style={styles.zoneHint}>▲</ThemedText>
+        </Pressable>
+        <Pressable
+          style={({ pressed }) => [styles.zone, pressed && { backgroundColor: 'rgba(255,255,255,0.06)' }]}
+          onPress={() => { if (!isDead) { handleDelta(-1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } }}
+          onLongPress={() => startRepeat(-5)}
+          onPressOut={stopRepeat}
+          delayLongPress={300}
+          disabled={isDead}
+        >
+          <ThemedText style={styles.zoneHint}>▼</ThemedText>
+        </Pressable>
+      </View>
 
-      {/* Flash rosso morte */}
-      <Animated.View style={[StyleSheet.absoluteFill, flashStyle]} pointerEvents="none" />
-
-      {/* Bordo critico pulsante */}
-      <Animated.View
-        style={[
-          StyleSheet.absoluteFill,
-          { borderWidth: 3, borderColor: '#E74C3C' },
-          criticalBorderStyle,
-        ]}
-        pointerEvents="none"
-      />
-
-      {/* Tap zones */}
-      <LifeCounter onDelta={handleDelta} disabled={isDead} />
-
-      {/* Delta overlay */}
-      <DeltaOverlay delta={pendingDelta} />
-
-      {/* Vita al centro */}
-      <View style={styles.lifeContainer} pointerEvents="none">
+      {/* zIndex 3: vita, nome, contatori, skull */}
+      <View style={[styles.lifeContainer, styles.z3]} pointerEvents="none">
         <ThemedText style={[styles.lifeText, { color: isDead ? '#E74C3C' : '#FAFAFA' }]}>
           {player.life}
         </ThemedText>
       </View>
 
-      {/* Skull se morto */}
       {isDead && (
-        <View style={styles.skullContainer} pointerEvents="none">
+        <View style={[styles.skullContainer, styles.z3]} pointerEvents="none">
           <ThemedText style={{ fontSize: 32 }}>💀</ThemedText>
         </View>
       )}
 
-      {/* Contatori secondari sopra il nome */}
-      <View style={styles.countersRow} pointerEvents="box-none">
+      <View style={[styles.countersRow, styles.z3]} pointerEvents="box-none">
         <SecondaryCounters player={player} onDelta={onCounterDelta} />
       </View>
 
-      {/* Nome in basso */}
-      <View style={styles.nameRow} pointerEvents="box-none">
+      <View style={[styles.nameRow, styles.z3]} pointerEvents="box-none">
         {editingName ? (
           <TextInput
             value={nameInput}
@@ -218,6 +233,17 @@ export function LifePanel({
           </Pressable>
         )}
       </View>
+
+      {/* zIndex 4: delta overlay */}
+      <DeltaOverlay delta={pendingDelta} />
+
+      {/* zIndex 9-10: effetti visivi sopra tutto */}
+      <Animated.View
+        style={[StyleSheet.absoluteFill, styles.z9, { borderWidth: 3, borderColor: '#E74C3C' }, criticalBorderStyle]}
+        pointerEvents="none"
+      />
+      <Animated.View style={[StyleSheet.absoluteFill, styles.z10, flashStyle]} pointerEvents="none" />
+
     </Pressable>
   );
 }
@@ -225,7 +251,24 @@ export function LifePanel({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    overflow: 'hidden',
+    // overflow: 'hidden' rimosso: su Android può azzerare il contesto di stacking
+    // rendendo zIndex inefficaci tra elementi absolute
+  },
+  z0:  { zIndex: 0 },
+  z1:  { zIndex: 1 },
+  z2:  { zIndex: 2 },
+  z3:  { zIndex: 3 },
+  z9:  { zIndex: 9 },
+  z10: { zIndex: 10 },
+  zone: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  zoneHint: {
+    fontSize: 18,
+    opacity: 0.3,
+    color: '#FFFFFF',
   },
   lifeContainer: {
     position: 'absolute',
