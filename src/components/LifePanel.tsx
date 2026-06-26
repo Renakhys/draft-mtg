@@ -11,14 +11,16 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../hooks/useTheme';
-import { PanelBackground, PlayerState } from '../types/lifeTracker';
+import { CounterField, PanelBackground, PlayerState } from '../types/lifeTracker';
 import { DeltaOverlay } from './DeltaOverlay';
 import { LifeCounter } from './LifeCounter';
+import { SecondaryCounters } from './SecondaryCounters';
 import { ThemedText } from './ThemedText';
 
 interface Props {
   player: PlayerState;
   onDelta: (delta: number) => void;
+  onCounterDelta: (field: CounterField, delta: number) => void;
   onNameChange: (name: string) => void;
   onBackgroundLongPress: () => void;
   isCritical: boolean;
@@ -27,7 +29,7 @@ interface Props {
 
 function PanelBg({ bg }: { bg: PanelBackground }) {
   if (bg.type === 'color') {
-    return <View style={[StyleSheet.absoluteFillObject, { backgroundColor: bg.value }]} />;
+    return <View style={[StyleSheet.absoluteFill, { backgroundColor: bg.value }]} />;
   }
   if (bg.type === 'gradient') {
     return (
@@ -35,14 +37,14 @@ function PanelBg({ bg }: { bg: PanelBackground }) {
         colors={bg.colors}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
       />
     );
   }
   return (
     <Image
       source={{ uri: bg.uri }}
-      style={StyleSheet.absoluteFillObject}
+      style={StyleSheet.absoluteFill}
       contentFit="cover"
     />
   );
@@ -51,6 +53,7 @@ function PanelBg({ bg }: { bg: PanelBackground }) {
 export function LifePanel({
   player,
   onDelta,
+  onCounterDelta,
   onNameChange,
   onBackgroundLongPress,
   isCritical,
@@ -131,20 +134,20 @@ export function LifePanel({
   return (
     <Pressable style={styles.container} onLongPress={onBackgroundLongPress} delayLongPress={600}>
       {/* Sfondo */}
-      <Animated.View style={[StyleSheet.absoluteFillObject, snapStyle]}>
+      <Animated.View style={[StyleSheet.absoluteFill, snapStyle]}>
         <PanelBg bg={player.background} />
       </Animated.View>
 
       {/* Overlay scuro per leggibilità */}
-      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
 
       {/* Flash rosso morte */}
-      <Animated.View style={[StyleSheet.absoluteFillObject, flashStyle]} pointerEvents="none" />
+      <Animated.View style={[StyleSheet.absoluteFill, flashStyle]} pointerEvents="none" />
 
       {/* Bordo critico pulsante */}
       <Animated.View
         style={[
-          StyleSheet.absoluteFillObject,
+          StyleSheet.absoluteFill,
           { borderWidth: 3, borderColor: '#E74C3C' },
           criticalBorderStyle,
         ]}
@@ -170,6 +173,11 @@ export function LifePanel({
           <ThemedText style={{ fontSize: 32 }}>💀</ThemedText>
         </View>
       )}
+
+      {/* Contatori secondari sopra il nome */}
+      <View style={styles.countersRow} pointerEvents="box-none">
+        <SecondaryCounters player={player} onDelta={onCounterDelta} />
+      </View>
 
       {/* Nome in basso */}
       <View style={styles.nameRow} pointerEvents="box-none">
@@ -220,7 +228,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   lifeContainer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -237,9 +245,16 @@ const styles = StyleSheet.create({
     top: 16,
     right: 16,
   },
+  countersRow: {
+    position: 'absolute',
+    bottom: 44,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
   nameRow: {
     position: 'absolute',
-    bottom: 20,
+    bottom: 10,
     left: 0,
     right: 0,
     alignItems: 'center',

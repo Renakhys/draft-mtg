@@ -106,7 +106,7 @@ export function PanelBackgroundPicker({ visible, playerName, onSelect, onClose }
                 <View style={[styles.gradientPreview, { backgroundColor: g.colors[0] }]}>
                   <View
                     style={[
-                      StyleSheet.absoluteFillObject,
+                      StyleSheet.absoluteFill,
                       { backgroundColor: g.colors[1], opacity: 0.6 },
                     ]}
                   />

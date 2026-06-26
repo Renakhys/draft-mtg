@@ -379,6 +379,7 @@ export default function TrackerScreen() {
             <LifePanel
               player={session.players[1]}
               onDelta={d => applyDelta(1, d, 'life')}
+              onCounterDelta={(field, d) => applyDelta(1, d, field)}
               onNameChange={name => setName(1, name)}
               onBackgroundLongPress={() => setBgPickerPlayer(1)}
               isCritical={session.players[1].life <= CRITICAL_THRESHOLD && session.players[1].life > 0}
@@ -391,6 +392,7 @@ export default function TrackerScreen() {
             <LifePanel
               player={session.players[0]}
               onDelta={d => applyDelta(0, d, 'life')}
+              onCounterDelta={(field, d) => applyDelta(0, d, field)}
               onNameChange={name => setName(0, name)}
               onBackgroundLongPress={() => setBgPickerPlayer(0)}
               isCritical={session.players[0].life <= CRITICAL_THRESHOLD && session.players[0].life > 0}
@@ -488,7 +490,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   winnerOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 32,

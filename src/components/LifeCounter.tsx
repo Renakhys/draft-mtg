@@ -68,7 +68,7 @@ export function LifeCounter({ onDelta, disabled }: Props) {
 
 const styles = StyleSheet.create({
   container: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     flexDirection: 'column',
   },
   zone: {

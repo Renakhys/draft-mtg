@@ -63,12 +63,13 @@ export default function TabLayout() {
           tabBarIcon: ({ color, size }) => (
             <SymbolView name="heart.fill" size={size} tintColor={color} />
           ),
-          tabBarButton: (props) => (
+          tabBarButton: ({ children, style }) => (
             <Pressable
-              {...props}
-              onPress={() => router.push('/tracker')}
-              style={props.style}
-            />
+              onPress={() => router.push('/tracker' as any)}
+              style={style as any}
+            >
+              {children}
+            </Pressable>
           ),
         }}
       />
