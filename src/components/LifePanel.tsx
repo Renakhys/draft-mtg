@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -188,9 +188,9 @@ export function LifePanel({
 
       {/* 5. Vita al centro — dopo i Pressable → sopra nel DOM → visibile */}
       <View style={styles.lifeContainer} pointerEvents="none">
-        <ThemedText style={[styles.lifeText, { color: isDead ? '#E74C3C' : '#FAFAFA' }]}>
+        <Text style={[styles.lifeText, { color: isDead ? '#E74C3C' : '#FAFAFA' }]}>
           {player.life}
-        </ThemedText>
+        </Text>
       </View>
 
       {/* 6. Skull, contatori, nome */}
@@ -287,6 +287,7 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 12,
     letterSpacing: -2,
+    backgroundColor: 'red',
   },
   skullContainer: {
     position: 'absolute',
