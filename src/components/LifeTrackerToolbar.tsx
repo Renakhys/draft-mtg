@@ -32,7 +32,11 @@ export function LifeTrackerToolbar({
 
   const doClose = (fn: () => void) => { toggle(); fn(); };
 
-  const barStyle = useAnimatedStyle(() => ({ width: barWidth.value }));
+  // translateX e width aggiornati insieme sullo UI thread → nessun layout shift
+  const barStyle = useAnimatedStyle(() => ({
+    width: barWidth.value,
+    transform: [{ translateX: -(barWidth.value / 2) }],
+  }));
 
   const IC = colors.text;
 
@@ -91,10 +95,8 @@ const styles = StyleSheet.create({
   wrap: {
     position: 'absolute',
     top: '50%',
-    left: 0,
-    right: 0,
+    left: '50%',         // ancora al centro schermo
     marginTop: -(PILL_H / 2),
-    alignItems: 'center',
     zIndex: 100,
   },
   bar: {

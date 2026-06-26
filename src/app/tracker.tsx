@@ -41,7 +41,7 @@ function ConfirmModal({
 }) {
   const { colors, spacing, radius, typography } = useTheme();
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal visible transparent statusBarTranslucent animationType="fade" onRequestClose={onCancel}>
       <Pressable style={styles.modalBackdrop} onPress={onCancel}>
         <Pressable style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius['2xl'] }]}>
           <ThemedText style={{ fontSize: typography.size.xl, fontWeight: typography.weight.bold, marginBottom: spacing['2'] }}>
@@ -90,9 +90,10 @@ function PlayerEditModal({
   const switchPlayer = (i: number) => { setSel(i); setName(players[i].name); };
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible transparent statusBarTranslucent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} />
+        {/* backdrop piccolo → sheet prende quasi tutta la schermata */}
+        <Pressable style={{ height: 60, backgroundColor: 'rgba(0,0,0,0.55)' }} onPress={onClose} />
         <View style={[styles.editSheet, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
           {/* Header */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing['4'] }}>
@@ -289,7 +290,7 @@ function NumpadModal({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent statusBarTranslucent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -609,7 +610,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     padding: 24,
     paddingBottom: 8,
-    maxHeight: '80%',
     flex: 1,
   },
   saveBtn: {

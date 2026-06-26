@@ -128,7 +128,6 @@ export function LifePanel({
   };
 
   const startRepeat = (delta: number) => {
-    if (isDead) return;
     handleDelta(delta);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     repeatRef.current = setInterval(() => {
@@ -156,19 +155,17 @@ export function LifePanel({
       <View style={[StyleSheet.absoluteFill, { flexDirection: 'column' }]}>
         <Pressable
           style={({ pressed }) => [styles.zone, pressed && { backgroundColor: 'rgba(255,255,255,0.06)' }]}
-          onPress={() => { if (!isDead) { handleDelta(1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } }}
+          onPress={() => { handleDelta(1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
           onLongPress={() => startRepeat(5)}
           onPressOut={stopRepeat}
           delayLongPress={300}
-          disabled={isDead}
         />
         <Pressable
           style={({ pressed }) => [styles.zone, pressed && { backgroundColor: 'rgba(255,255,255,0.06)' }]}
-          onPress={() => { if (!isDead) { handleDelta(-1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } }}
+          onPress={() => { handleDelta(-1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
           onLongPress={() => startRepeat(-5)}
           onPressOut={stopRepeat}
           delayLongPress={300}
-          disabled={isDead}
         />
       </View>
 
