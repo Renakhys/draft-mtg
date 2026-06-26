@@ -128,7 +128,9 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
         const event: LifeEvent = { playerId, delta, field, timestamp: Date.now() };
         const players = session.players.map((p, i) => {
           if (i !== playerId) return p;
-          return { ...p, [field]: Math.max(0, p[field] + delta) };
+          // ?? 0: sessioni vecchie persistite possono mancare dei nuovi campi
+          const current = ((p[field] as number | undefined) ?? 0);
+          return { ...p, [field]: Math.max(0, current + delta) };
         });
 
         const undoStack = [...session.undoStack, event].slice(-UNDO_LIMIT);
@@ -143,7 +145,8 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
         const last = undoStack.pop()!;
         const players = session.players.map((p, i) => {
           if (i !== last.playerId) return p;
-          return { ...p, [last.field]: Math.max(0, p[last.field] - last.delta) };
+          const current = ((p[last.field] as number | undefined) ?? 0);
+          return { ...p, [last.field]: Math.max(0, current - last.delta) };
         });
 
         set({ session: { ...session, players, undoStack } });

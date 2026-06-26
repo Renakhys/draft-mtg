@@ -293,13 +293,16 @@ export default function TrackerScreen() {
   const [showConfig, setShowConfig] = useState(false);
   const [toolbarExpanded, setToolbarExpanded] = useState(false);
   const [editPlayer, setEditPlayer] = useState<number | null>(null);
-  const [enabledCounters, setEnabledCounters] = useState<Set<SecondaryCounterField>>(new Set());
+  // enabledCounters[0] = P1, enabledCounters[1] = P2 — indipendenti
+  const [enabledCounters, setEnabledCounters] = useState<[Set<SecondaryCounterField>, Set<SecondaryCounterField>]>(
+    [new Set(), new Set()]
+  );
 
-  const toggleCounter = (field: SecondaryCounterField) => {
+  const toggleCounter = (playerIdx: number, field: SecondaryCounterField) => {
     setEnabledCounters(prev => {
-      const next = new Set(prev);
-      if (next.has(field)) next.delete(field);
-      else next.add(field);
+      const next: [Set<SecondaryCounterField>, Set<SecondaryCounterField>] = [new Set(prev[0]), new Set(prev[1])];
+      if (next[playerIdx].has(field)) next[playerIdx].delete(field);
+      else next[playerIdx].add(field);
       return next;
     });
   };
@@ -396,12 +399,11 @@ export default function TrackerScreen() {
               player={session.players[1]}
               onDelta={d => applyDelta(1, d, 'life')}
               onCounterDelta={(field, d) => applyDelta(1, d, field)}
-              onBackgroundLongPress={() => setEditPlayer(1)}
               isCritical={session.players[1].life <= CRITICAL_THRESHOLD && session.players[1].life > 0}
               isDead={session.players[1].life <= 0 || session.players[1].poison >= 10}
               showCounterOverlay={toolbarExpanded}
-              enabledCounters={enabledCounters}
-              onToggleCounter={toggleCounter}
+              enabledCounters={enabledCounters[1]}
+              onToggleCounter={f => toggleCounter(1, f)}
             />
           </View>
 
@@ -411,12 +413,11 @@ export default function TrackerScreen() {
               player={session.players[0]}
               onDelta={d => applyDelta(0, d, 'life')}
               onCounterDelta={(field, d) => applyDelta(0, d, field)}
-              onBackgroundLongPress={() => setEditPlayer(0)}
               isCritical={session.players[0].life <= CRITICAL_THRESHOLD && session.players[0].life > 0}
               isDead={session.players[0].life <= 0 || session.players[0].poison >= 10}
               showCounterOverlay={toolbarExpanded}
-              enabledCounters={enabledCounters}
-              onToggleCounter={toggleCounter}
+              enabledCounters={enabledCounters[0]}
+              onToggleCounter={f => toggleCounter(0, f)}
             />
           </View>
 

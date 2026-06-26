@@ -29,8 +29,9 @@ import { DeltaOverlay } from './DeltaOverlay';
 import { ThemedText } from './ThemedText';
 
 const SCREEN_W = Dimensions.get('window').width;
+const CELL_W = Math.floor((SCREEN_W - 48 - 20) / 3); // 3 colonne con padding e gap
 
-// ── Mana pool ─────────────────────────────────────────────────────────────────
+// ── Costanti mana ─────────────────────────────────────────────────────────────
 const MANA_SLOTS: ReadonlyArray<{
   field: ManaField;
   label: string;
@@ -45,8 +46,8 @@ const MANA_SLOTS: ReadonlyArray<{
   { field: 'manaC', label: 'C', bg: '#7B7A78', textColor: '#FFF' },
 ];
 
-// ── Secondary counters ────────────────────────────────────────────────────────
-const ALL_SECONDARY: ReadonlyArray<{
+// ── Costanti contatori secondari ──────────────────────────────────────────────
+export const ALL_SECONDARY: ReadonlyArray<{
   field: SecondaryCounterField;
   label: string;
   icon: string;
@@ -58,7 +59,7 @@ const ALL_SECONDARY: ReadonlyArray<{
   { field: 'rad', label: 'Rad counters', icon: '☢', alertAt: 10 },
 ];
 
-// ── Types ─────────────────────────────────────────────────────────────────────
+// ── Tipi interni ──────────────────────────────────────────────────────────────
 type CarouselPage =
   | { kind: 'mana' }
   | { kind: 'counter'; meta: typeof ALL_SECONDARY[number] }
@@ -68,33 +69,94 @@ interface Props {
   player: PlayerState;
   onDelta: (delta: number) => void;
   onCounterDelta: (field: CounterField, delta: number) => void;
-  onBackgroundLongPress: () => void;
   isCritical: boolean;
   isDead: boolean;
   showCounterOverlay: boolean;
+  // per-player: quali contatori secondari sono attivi
   enabledCounters: Set<SecondaryCounterField>;
   onToggleCounter: (field: SecondaryCounterField) => void;
 }
 
 // ── PanelBg ───────────────────────────────────────────────────────────────────
 function PanelBg({ bg }: { bg: PanelBackground }) {
-  if (bg.type === 'color') {
-    return <View style={[StyleSheet.absoluteFill, { backgroundColor: bg.value }]} />;
-  }
+  if (bg.type === 'color') return <View style={[StyleSheet.absoluteFill, { backgroundColor: bg.value }]} />;
   if (bg.type === 'gradient') {
     return (
-      <LinearGradient
-        colors={bg.colors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
+      <LinearGradient colors={bg.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
     );
   }
+  return <Image source={{ uri: bg.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />;
+}
+
+// ── Mana cell con zone top/bottom ─────────────────────────────────────────────
+function ManaCell({
+  label, bg, textColor, value, onDelta,
+}: {
+  label: string;
+  bg: string;
+  textColor: string;
+  value: number;
+  onDelta: (d: number) => void;
+}) {
   return (
-    <Image source={{ uri: bg.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+    <View style={[manaS.cell, { width: CELL_W }]}>
+      <Pressable
+        style={({ pressed }) => [manaS.zone, pressed && manaS.pressed]}
+        onPress={() => { onDelta(1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+      >
+        <Text style={manaS.arrow}>▲</Text>
+      </Pressable>
+
+      <View style={manaS.content} pointerEvents="none">
+        <View style={[manaS.symbol, { backgroundColor: bg }]}>
+          <Text style={[manaS.symbolText, { color: textColor }]}>{label}</Text>
+        </View>
+        <Text style={manaS.value}>{value}</Text>
+      </View>
+
+      <Pressable
+        style={({ pressed }) => [manaS.zone, pressed && manaS.pressed]}
+        onPress={() => { onDelta(-1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+      >
+        <Text style={manaS.arrow}>▼</Text>
+      </Pressable>
+    </View>
   );
 }
+
+const manaS = StyleSheet.create({
+  cell: {
+    height: 96,
+    flexDirection: 'column',
+    borderRadius: 10,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#FFFFFF18',
+  },
+  zone: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: { backgroundColor: 'rgba(255,255,255,0.1)' },
+  arrow: { fontSize: 9, color: '#FFFFFF40' },
+  content: {
+    position: 'absolute',
+    top: 0, left: 0, right: 0, bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  symbol: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  symbolText: { fontSize: 13, fontWeight: '900' },
+  value: { fontSize: 20, fontWeight: '800', color: '#FAFAFA' },
+});
 
 // ── Mana page ─────────────────────────────────────────────────────────────────
 function ManaPage({
@@ -104,104 +166,36 @@ function ManaPage({
   player: PlayerState;
   onCounterDelta: (field: CounterField, delta: number) => void;
 }) {
-  const CELL_W = (SCREEN_W - 48) / 3;
   return (
-    <View style={manaStyles.page}>
-      <Text style={manaStyles.title}>MANA POOL</Text>
-      <View style={manaStyles.grid}>
-        {MANA_SLOTS.map(({ field, label, bg, textColor }) => {
-          const value = player[field];
-          return (
-            <View key={field} style={[manaStyles.cell, { width: CELL_W }]}>
-              <View style={[manaStyles.symbol, { backgroundColor: bg }]}>
-                <Text style={[manaStyles.symbolText, { color: textColor }]}>{label}</Text>
-              </View>
-              <Text style={manaStyles.value}>{value}</Text>
-              <View style={manaStyles.btns}>
-                <Pressable
-                  onPress={() => { onCounterDelta(field, -1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-                  style={({ pressed }) => [manaStyles.btn, { opacity: pressed ? 0.4 : 1 }]}
-                >
-                  <Text style={manaStyles.btnText}>−</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => { onCounterDelta(field, 1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-                  style={({ pressed }) => [manaStyles.btn, { opacity: pressed ? 0.4 : 1 }]}
-                >
-                  <Text style={manaStyles.btnText}>+</Text>
-                </Pressable>
-              </View>
-            </View>
-          );
-        })}
+    <View style={pgS.centered}>
+      <Text style={pgS.pageTitle}>MANA POOL</Text>
+      <View style={manaS2.grid}>
+        {MANA_SLOTS.map(({ field, label, bg, textColor }) => (
+          <ManaCell
+            key={field}
+            label={label}
+            bg={bg}
+            textColor={textColor}
+            value={(player[field] as number | undefined) ?? 0}
+            onDelta={d => onCounterDelta(field, d)}
+          />
+        ))}
       </View>
     </View>
   );
 }
 
-const manaStyles = StyleSheet.create({
-  page: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    paddingVertical: 16,
-  },
-  title: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 2,
-    color: '#FFFFFF55',
-  },
+const manaS2 = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
     gap: 10,
-    paddingHorizontal: 12,
-  },
-  cell: {
-    alignItems: 'center',
-    gap: 4,
-  },
-  symbol: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  symbolText: {
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  value: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#FAFAFA',
-  },
-  btns: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  btn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 1,
-    borderColor: '#FFFFFF30',
-    backgroundColor: '#FFFFFF10',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btnText: {
-    fontSize: 18,
-    fontWeight: '300',
-    color: '#FFFFFF',
-    lineHeight: 22,
+    paddingHorizontal: 24,
   },
 });
 
-// ── Counter page (secondary) ──────────────────────────────────────────────────
+// ── Counter page con zone top/bottom (identiche alla vita) ────────────────────
 function CounterPage({
   meta,
   player,
@@ -211,79 +205,74 @@ function CounterPage({
   player: PlayerState;
   onCounterDelta: (field: CounterField, delta: number) => void;
 }) {
-  const value = player[meta.field];
+  const value = (player[meta.field] as number | undefined) ?? 0;
   const isAlert = meta.alertAt !== undefined && value >= meta.alertAt;
+  const accent = isAlert ? '#E74C3C' : '#FAFAFA';
+  const dim = isAlert ? '#E74C3CCC' : '#FFFFFF55';
+
+  const repeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stopRepeat = () => { if (repeatRef.current) { clearInterval(repeatRef.current); repeatRef.current = null; } };
+  const startRepeat = (delta: number) => {
+    onCounterDelta(meta.field, delta);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    repeatRef.current = setInterval(() => {
+      onCounterDelta(meta.field, delta);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }, 120);
+  };
+  useEffect(() => () => stopRepeat(), []);
+
   return (
-    <View style={ctrStyles.page}>
-      <Text style={[ctrStyles.icon, { color: isAlert ? '#E74C3C' : '#FFFFFF88' }]}>
-        {meta.icon}
-      </Text>
-      <Text style={[ctrStyles.label, { color: isAlert ? '#E74C3CCC' : '#FFFFFF55' }]}>
-        {meta.label.toUpperCase()}
-      </Text>
-      <Text style={[ctrStyles.value, { color: isAlert ? '#E74C3C' : '#FAFAFA' }]}>
-        {value}
-      </Text>
-      {isAlert && (
-        <Text style={{ color: '#E74C3C', fontSize: 11 }}>⚠ limite: {meta.alertAt}</Text>
-      )}
-      <View style={ctrStyles.btns}>
-        <Pressable
-          onPress={() => { onCounterDelta(meta.field, -1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-          style={({ pressed }) => [ctrStyles.btn, { opacity: pressed ? 0.4 : 1 }]}
-        >
-          <Text style={ctrStyles.btnText}>−</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => { onCounterDelta(meta.field, 1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-          style={({ pressed }) => [ctrStyles.btn, { opacity: pressed ? 0.4 : 1 }]}
-        >
-          <Text style={ctrStyles.btnText}>+</Text>
-        </Pressable>
+    <View style={ctrS.page}>
+      {/* Zona superiore → + */}
+      <Pressable
+        style={({ pressed }) => [ctrS.zone, pressed && ctrS.pressed]}
+        onPress={() => { onCounterDelta(meta.field, 1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+        onLongPress={() => startRepeat(1)}
+        onPressOut={stopRepeat}
+        delayLongPress={300}
+      >
+        <Text style={[ctrS.arrow, { color: dim }]}>▲</Text>
+      </Pressable>
+
+      {/* Contenuto centrale — non interattivo */}
+      <View style={ctrS.content} pointerEvents="none">
+        <Text style={[ctrS.icon, { color: dim }]}>{meta.icon}</Text>
+        <Text style={[ctrS.label, { color: dim }]}>{meta.label.toUpperCase()}</Text>
+        <Text style={[ctrS.value, { color: accent }]}>{value}</Text>
+        {isAlert && <Text style={ctrS.alertText}>⚠ limite: {meta.alertAt}</Text>}
       </View>
+
+      {/* Zona inferiore → - */}
+      <Pressable
+        style={({ pressed }) => [ctrS.zone, pressed && ctrS.pressed]}
+        onPress={() => { onCounterDelta(meta.field, -1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+        onLongPress={() => startRepeat(-1)}
+        onPressOut={stopRepeat}
+        delayLongPress={300}
+      >
+        <Text style={[ctrS.arrow, { color: dim }]}>▼</Text>
+      </Pressable>
     </View>
   );
 }
 
-const ctrStyles = StyleSheet.create({
-  page: {
+const ctrS = StyleSheet.create({
+  page: { flex: 1, flexDirection: 'column' },
+  zone: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  pressed: { backgroundColor: 'rgba(255,255,255,0.06)' },
+  arrow: { fontSize: 20, opacity: 0.7 },
+  content: {
+    position: 'absolute',
+    top: 0, left: 0, right: 0, bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 20,
   },
   icon: { fontSize: 36 },
-  label: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 2,
-  },
-  value: {
-    fontSize: 80,
-    fontWeight: '900',
-    lineHeight: 88,
-  },
-  btns: {
-    flexDirection: 'row',
-    gap: 24,
-    marginTop: 12,
-  },
-  btn: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF30',
-    backgroundColor: '#FFFFFF12',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btnText: {
-    fontSize: 32,
-    fontWeight: '300',
-    color: '#FFFFFF',
-    lineHeight: 40,
-  },
+  label: { fontSize: 11, fontWeight: '700', letterSpacing: 2 },
+  value: { fontSize: 80, fontWeight: '900', lineHeight: 88 },
+  alertText: { fontSize: 11, color: '#E74C3C' },
 });
 
 // ── Settings page ─────────────────────────────────────────────────────────────
@@ -295,27 +284,21 @@ function SettingsPage({
   onToggle: (field: SecondaryCounterField) => void;
 }) {
   return (
-    <View style={setStyles.page}>
-      <Text style={setStyles.title}>CONTATORI AGGIUNTIVI</Text>
-      <View style={setStyles.list}>
+    <View style={pgS.centered}>
+      <Text style={pgS.pageTitle}>CONTATORI AGGIUNTIVI</Text>
+      <View style={setS.list}>
         {ALL_SECONDARY.map(({ field, label, icon }) => {
           const on = enabledCounters.has(field);
           return (
             <Pressable
               key={field}
               onPress={() => { onToggle(field); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-              style={({ pressed }) => [
-                setStyles.row,
-                on && setStyles.rowOn,
-                { opacity: pressed ? 0.6 : 1 },
-              ]}
+              style={({ pressed }) => [setS.row, on && setS.rowOn, { opacity: pressed ? 0.6 : 1 }]}
             >
-              <Text style={setStyles.rowIcon}>{icon}</Text>
-              <Text style={[setStyles.rowLabel, { color: on ? '#FAFAFA' : '#FFFFFF88' }]}>
-                {label}
-              </Text>
-              <View style={[setStyles.pill, on && setStyles.pillOn]}>
-                <Text style={[setStyles.pillText, { color: on ? '#0A0A0F' : '#FFFFFF55' }]}>
+              <Text style={setS.rowIcon}>{icon}</Text>
+              <Text style={[setS.rowLabel, { color: on ? '#FAFAFA' : '#FFFFFF88' }]}>{label}</Text>
+              <View style={[setS.pill, on && setS.pillOn]}>
+                <Text style={[setS.pillText, { color: on ? '#0A0A0F' : '#FFFFFF55' }]}>
                   {on ? 'ON' : 'OFF'}
                 </Text>
               </View>
@@ -327,24 +310,23 @@ function SettingsPage({
   );
 }
 
-const setStyles = StyleSheet.create({
-  page: {
+const pgS = StyleSheet.create({
+  centered: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 14,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
   },
-  title: {
+  pageTitle: {
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 2,
     color: '#FFFFFF55',
   },
-  list: {
-    width: '100%',
-    gap: 8,
-  },
+});
+
+const setS = StyleSheet.create({
+  list: { width: SCREEN_W - 48, gap: 8 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -356,34 +338,12 @@ const setStyles = StyleSheet.create({
     backgroundColor: '#FFFFFF08',
     gap: 10,
   },
-  rowOn: {
-    borderColor: '#FFFFFF44',
-    backgroundColor: '#FFFFFF18',
-  },
-  rowIcon: {
-    fontSize: 18,
-    width: 26,
-    textAlign: 'center',
-  },
-  rowLabel: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  pill: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF20',
-  },
-  pillOn: {
-    backgroundColor: '#FAFAFA',
-  },
-  pillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-  },
+  rowOn: { borderColor: '#FFFFFF44', backgroundColor: '#FFFFFF18' },
+  rowIcon: { fontSize: 18, width: 26, textAlign: 'center' },
+  rowLabel: { flex: 1, fontSize: 14, fontWeight: '500' },
+  pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, backgroundColor: '#FFFFFF20' },
+  pillOn: { backgroundColor: '#FAFAFA' },
+  pillText: { fontSize: 11, fontWeight: '700', letterSpacing: 1 },
 });
 
 // ── Main LifePanel ────────────────────────────────────────────────────────────
@@ -391,7 +351,6 @@ export function LifePanel({
   player,
   onDelta,
   onCounterDelta,
-  onBackgroundLongPress,
   isCritical,
   isDead,
   showCounterOverlay,
@@ -403,7 +362,6 @@ export function LifePanel({
   const [counterPage, setCounterPage] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
 
-  // Carousel pages
   const carouselPages = useMemo<CarouselPage[]>(() => [
     { kind: 'mana' },
     ...ALL_SECONDARY
@@ -412,7 +370,7 @@ export function LifePanel({
     { kind: 'settings' },
   ], [enabledCounters]);
 
-  // Reset to page 0 when overlay opens
+  // Reset a pagina 0 quando il carousel si apre
   useEffect(() => {
     if (showCounterOverlay) {
       setCounterPage(0);
@@ -420,31 +378,24 @@ export function LifePanel({
     }
   }, [showCounterOverlay]);
 
-  // When counter is toggled (pages change), jump to settings page
+  // Quando viene abilitato/disabilitato un counter, torna alla settings page
   useEffect(() => {
     if (!showCounterOverlay) return;
     const settingsIdx = carouselPages.length - 1;
     setCounterPage(settingsIdx);
     scrollRef.current?.scrollTo({ x: settingsIdx * SCREEN_W, animated: false });
-  }, [carouselPages.length]);
+  }, [carouselPages.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Critical border ───────────────────────────────────────────────────────
   const criticalOpacity = useSharedValue(0);
   useEffect(() => {
-    if (isCritical && !isDead) {
-      criticalOpacity.value = withRepeat(
-        withSequence(withTiming(1, { duration: 350 }), withTiming(0.2, { duration: 350 })),
-        -1,
-        true
-      );
-    } else {
-      criticalOpacity.value = withTiming(0, { duration: 200 });
-    }
+    criticalOpacity.value = (isCritical && !isDead)
+      ? withRepeat(withSequence(withTiming(1, { duration: 350 }), withTiming(0.2, { duration: 350 })), -1, true)
+      : withTiming(0, { duration: 200 });
   }, [isCritical, isDead]);
-
   const criticalBorderStyle = useAnimatedStyle(() => ({ opacity: criticalOpacity.value }));
 
-  // ── Snap animation on death ───────────────────────────────────────────────
+  // ── Death animation ───────────────────────────────────────────────────────
   const snapOpacity = useSharedValue(1);
   const flashOpacity = useSharedValue(0);
   const prevDead = useRef(false);
@@ -454,15 +405,10 @@ export function LifePanel({
       prevDead.current = true;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       flashOpacity.value = withSequence(
-        withTiming(0.85, { duration: 80 }),
-        withTiming(0.5, { duration: 120 }),
-        withTiming(0.75, { duration: 80 }),
-        withTiming(0, { duration: 600 })
+        withTiming(0.85, { duration: 80 }), withTiming(0.5, { duration: 120 }),
+        withTiming(0.75, { duration: 80 }), withTiming(0, { duration: 600 })
       );
-      snapOpacity.value = withSequence(
-        withTiming(1, { duration: 300 }),
-        withTiming(0.15, { duration: 900 })
-      );
+      snapOpacity.value = withSequence(withTiming(1, { duration: 300 }), withTiming(0.15, { duration: 900 }));
     }
     if (!isDead) {
       prevDead.current = false;
@@ -472,12 +418,9 @@ export function LifePanel({
   }, [isDead]);
 
   const snapStyle = useAnimatedStyle(() => ({ opacity: snapOpacity.value }));
-  const flashStyle = useAnimatedStyle(() => ({
-    opacity: flashOpacity.value,
-    backgroundColor: '#E74C3C',
-  }));
+  const flashStyle = useAnimatedStyle(() => ({ opacity: flashOpacity.value, backgroundColor: '#E74C3C' }));
 
-  // ── Delta accumulation ────────────────────────────────────────────────────
+  // ── Delta accumulation per la vita ────────────────────────────────────────
   const deltaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const repeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const accDelta = useRef(0);
@@ -487,10 +430,7 @@ export function LifePanel({
     accDelta.current += delta;
     setPendingDelta(accDelta.current);
     if (deltaTimer.current) clearTimeout(deltaTimer.current);
-    deltaTimer.current = setTimeout(() => {
-      setPendingDelta(null);
-      accDelta.current = 0;
-    }, 1600);
+    deltaTimer.current = setTimeout(() => { setPendingDelta(null); accDelta.current = 0; }, 1600);
   };
 
   const startRepeat = (delta: number) => {
@@ -502,14 +442,14 @@ export function LifePanel({
     }, 120);
   };
 
-  const stopRepeat = () => {
-    if (repeatRef.current) { clearInterval(repeatRef.current); repeatRef.current = null; }
-  };
+  const stopRepeat = () => { if (repeatRef.current) { clearInterval(repeatRef.current); repeatRef.current = null; } };
 
   const safeCounterPage = Math.min(counterPage, carouselPages.length - 1);
 
   return (
-    <Pressable style={styles.container} onLongPress={onBackgroundLongPress} delayLongPress={600}>
+    // VIEW (non Pressable): così lo ScrollView figlio riceve correttamente
+    // i gesture event di swipe su Android senza interferenze
+    <View style={styles.container}>
 
       {/* 1. Sfondo */}
       <Animated.View style={[StyleSheet.absoluteFill, snapStyle]}>
@@ -519,7 +459,7 @@ export function LifePanel({
       {/* 2. Overlay scuro */}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
 
-      {/* 3. Tap zones vita — disabilitate col carousel */}
+      {/* 3. Tap zones vita — disabilitate col carousel aperto */}
       <View
         style={[StyleSheet.absoluteFill, { flexDirection: 'column' }]}
         pointerEvents={showCounterOverlay ? 'none' : 'box-none'}
@@ -540,7 +480,7 @@ export function LifePanel({
         />
       </View>
 
-      {/* 4. Frecce hint */}
+      {/* 4. Frecce vita */}
       {!showCounterOverlay && (
         <View style={[StyleSheet.absoluteFill, { flexDirection: 'column' }]} pointerEvents="none">
           <View style={styles.zone}><ThemedText style={styles.zoneHint}>▲</ThemedText></View>
@@ -566,13 +506,14 @@ export function LifePanel({
 
       {/* 7. Carousel contatori */}
       {showCounterOverlay && (
-        <View style={[StyleSheet.absoluteFill, styles.overlayContainer]}>
+        <View style={[StyleSheet.absoluteFill, styles.overlay]}>
+          {/* ScrollView con width esplicita = fondamentale per pagingEnabled */}
           <ScrollView
             ref={scrollRef}
             horizontal
             pagingEnabled
             showsHorizontalScrollIndicator={false}
-            style={styles.scroll}          // width: SCREEN_W — fondamentale per pagingEnabled
+            style={styles.scroll}
             scrollEventThrottle={16}
             onMomentumScrollEnd={(e) => {
               const page = Math.round(e.nativeEvent.contentOffset.x / SCREEN_W);
@@ -594,7 +535,7 @@ export function LifePanel({
             ))}
           </ScrollView>
 
-          {/* Dots */}
+          {/* Indicatore di pagina */}
           <View style={styles.dots}>
             {carouselPages.map((page, i) => (
               <View
@@ -602,8 +543,8 @@ export function LifePanel({
                 style={[
                   styles.dot,
                   i === safeCounterPage && styles.dotActive,
-                  page.kind === 'settings' && styles.dotSettings,
-                  i === safeCounterPage && page.kind === 'settings' && styles.dotSettingsActive,
+                  page.kind === 'settings' && styles.dotGear,
+                  i === safeCounterPage && page.kind === 'settings' && styles.dotGearActive,
                 ]}
               />
             ))}
@@ -611,7 +552,7 @@ export function LifePanel({
         </View>
       )}
 
-      {/* 8. Nome — sempre visibile */}
+      {/* 8. Nome */}
       <View style={styles.nameRow} pointerEvents="none">
         <ThemedText
           numberOfLines={1}
@@ -637,89 +578,32 @@ export function LifePanel({
         pointerEvents="none"
       />
       <Animated.View style={[StyleSheet.absoluteFill, flashStyle]} pointerEvents="none" />
-
-    </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  zone: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  zoneHint: {
-    fontSize: 18,
-    opacity: 0.3,
-    color: '#FFFFFF',
-  },
+  zone: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  zoneHint: { fontSize: 18, opacity: 0.3, color: '#FFFFFF' },
   lifeContainer: {
-    position: 'absolute',
-    top: 0, left: 0, right: 0, bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    alignItems: 'center', justifyContent: 'center',
   },
   lifeText: {
-    fontSize: 96,
-    fontWeight: '900',
-    textShadowColor: 'rgba(0,0,0,0.9)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 12,
+    fontSize: 96, fontWeight: '900',
+    textShadowColor: 'rgba(0,0,0,0.9)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 12,
     letterSpacing: -2,
   },
-  skullContainer: {
-    position: 'absolute',
-    top: 16,
-    right: 16,
-  },
-  nameRow: {
-    position: 'absolute',
-    bottom: 10,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-  },
-  // Carousel overlay
-  overlayContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(10,10,15,0.82)',
-  },
-  // width ESPLICITA: senza questa pagingEnabled non sa dove fare snap
-  scroll: {
-    width: SCREEN_W,
-    flexGrow: 0,
-  },
-  page: {
-    width: SCREEN_W,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dots: {
-    flexDirection: 'row',
-    gap: 7,
-    marginTop: 14,
-    alignItems: 'center',
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#FFFFFF30',
-  },
-  dotActive: {
-    width: 18,
-    backgroundColor: '#FFFFFFCC',
-  },
-  dotSettings: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#FFFFFF25',
-  },
-  dotSettingsActive: {
-    backgroundColor: '#FFFFFFCC',
-    width: 8,
-  },
+  skullContainer: { position: 'absolute', top: 16, right: 16 },
+  nameRow: { position: 'absolute', bottom: 10, left: 0, right: 0, alignItems: 'center' },
+  overlay: { backgroundColor: 'rgba(10,10,15,0.82)', flexDirection: 'column' },
+  // width ESPLICITA e flex:1: senza width il pagingEnabled non sa dove fare snap
+  scroll: { width: SCREEN_W, flex: 1 },
+  page: { width: SCREEN_W, flex: 1 },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 7, paddingVertical: 12, alignItems: 'center' },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF30' },
+  dotActive: { width: 18, backgroundColor: '#FFFFFFCC' },
+  dotGear: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FFFFFF25' },
+  dotGearActive: { width: 8, backgroundColor: '#FFFFFFCC' },
 });
