@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LifePanel } from '../components/LifePanel';
 import { LifeTrackerToolbar } from '../components/LifeTrackerToolbar';
+import { PanelBackgroundPicker } from '../components/PanelBackgroundPicker';
 import { ThemedText } from '../components/ThemedText';
 import { useTheme } from '../hooks/useTheme';
 import { useShakeUndo } from '../hooks/useShakeUndo';
@@ -293,6 +294,7 @@ export default function TrackerScreen() {
 
   const [showConfig, setShowConfig] = useState(false);
   const [showNumpad, setShowNumpad] = useState(false);
+  const [bgPickerPlayer, setBgPickerPlayer] = useState<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Avvio timer
@@ -378,9 +380,7 @@ export default function TrackerScreen() {
               player={session.players[1]}
               onDelta={d => applyDelta(1, d, 'life')}
               onNameChange={name => setName(1, name)}
-              onBackgroundLongPress={() => {
-                // Il picker viene gestito nel PanelBackgroundPicker (Fase 3)
-              }}
+              onBackgroundLongPress={() => setBgPickerPlayer(1)}
               isCritical={session.players[1].life <= CRITICAL_THRESHOLD && session.players[1].life > 0}
               isDead={session.players[1].life <= 0 || session.players[1].poison >= 10}
             />
@@ -392,7 +392,7 @@ export default function TrackerScreen() {
               player={session.players[0]}
               onDelta={d => applyDelta(0, d, 'life')}
               onNameChange={name => setName(0, name)}
-              onBackgroundLongPress={() => {}}
+              onBackgroundLongPress={() => setBgPickerPlayer(0)}
               isCritical={session.players[0].life <= CRITICAL_THRESHOLD && session.players[0].life > 0}
               isDead={session.players[0].life <= 0 || session.players[0].poison >= 10}
             />
@@ -422,6 +422,16 @@ export default function TrackerScreen() {
             onClose={() => setShowNumpad(false)}
             onApply={(pid, delta) => applyDelta(pid, delta, 'life')}
           />
+
+          {/* Background picker */}
+          {bgPickerPlayer !== null && (
+            <PanelBackgroundPicker
+              visible
+              playerName={session.players[bgPickerPlayer].name}
+              onSelect={bg => setBackground(bgPickerPlayer, bg)}
+              onClose={() => setBgPickerPlayer(null)}
+            />
+          )}
         </>
       ) : null}
     </View>
