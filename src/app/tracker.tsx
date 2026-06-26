@@ -1,3 +1,5 @@
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect, useRef, useState } from 'react';
@@ -18,7 +20,7 @@ import { ThemedText } from '../components/ThemedText';
 import { useTheme } from '../hooks/useTheme';
 import { useShakeUndo } from '../hooks/useShakeUndo';
 import { resolveBackground, useLifeTrackerStore } from '../store/lifeTrackerStore';
-import { DEFAULT_GAME_CONFIG, GameConfig, PanelBackground, SecondaryCounterField } from '../types/lifeTracker';
+import { DEFAULT_GAME_CONFIG, GameConfig, PanelBackground, PlayerState, SecondaryCounterField } from '../types/lifeTracker';
 
 const LIFE_PRESETS = [20, 30, 40] as const;
 const CRITICAL_THRESHOLD = 5;
@@ -77,7 +79,7 @@ function ConfirmModal({
 function PlayerEditModal({
   players, initialPlayer, onSave, onSetBackground, onClose,
 }: {
-  players: Array<{ name: string }>;
+  players: PlayerState[];
   initialPlayer: number;
   onSave: (index: number, name: string) => void;
   onSetBackground: (index: number, bg: PanelBackground) => void;
@@ -88,6 +90,7 @@ function PlayerEditModal({
   const [name, setName] = useState(players[initialPlayer].name);
 
   const switchPlayer = (i: number) => { setSel(i); setName(players[i].name); };
+  const bg = players[sel].background;
 
   return (
     <Modal visible transparent statusBarTranslucent animationType="slide" onRequestClose={onClose}>
@@ -108,18 +111,12 @@ function PlayerEditModal({
           {/* Selezione giocatore */}
           <View style={{ flexDirection: 'row', gap: spacing['2'], marginBottom: spacing['4'] }}>
             {players.map((p, i) => (
-              <Pressable
-                key={i}
-                onPress={() => switchPlayer(i)}
-                style={[
-                  styles.playerToggle,
-                  {
-                    borderRadius: radius.md,
-                    borderColor: sel === i ? colors.accent : colors.border,
-                    backgroundColor: sel === i ? colors.accent + '20' : 'transparent',
-                  },
-                ]}
-              >
+              <Pressable key={i} onPress={() => switchPlayer(i)}
+                style={[styles.playerToggle, {
+                  borderRadius: radius.md,
+                  borderColor: sel === i ? colors.accent : colors.border,
+                  backgroundColor: sel === i ? colors.accent + '20' : 'transparent',
+                }]}>
                 <ThemedText style={{ color: sel === i ? colors.accent : colors.textMuted, fontWeight: typography.weight.semibold }}>
                   {p.name}
                 </ThemedText>
@@ -127,8 +124,22 @@ function PlayerEditModal({
             ))}
           </View>
 
+          {/* Sfondo attuale */}
+          <View style={[styles.bgPreview, { borderRadius: radius.lg, borderColor: colors.border }]}>
+            {bg.type === 'color' && <View style={[StyleSheet.absoluteFill, { backgroundColor: bg.value }]} />}
+            {bg.type === 'gradient' && (
+              <LinearGradient colors={bg.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+            )}
+            {bg.type === 'scryfall' && (
+              <Image source={{ uri: bg.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            )}
+            <View style={{ position: 'absolute', bottom: 6, left: 10 }}>
+              <ThemedText style={{ fontSize: 10, color: '#FFFFFF99', letterSpacing: 0.5 }}>SFONDO ATTUALE</ThemedText>
+            </View>
+          </View>
+
           {/* Nome */}
-          <View style={{ flexDirection: 'row', gap: spacing['2'], marginBottom: spacing['5'] }}>
+          <View style={{ flexDirection: 'row', gap: spacing['2'], marginBottom: spacing['4'] }}>
             <TextInput
               value={name}
               onChangeText={setName}
@@ -142,17 +153,15 @@ function PlayerEditModal({
               placeholder="Nome"
               placeholderTextColor={colors.textMuted}
             />
-            <Pressable
-              onPress={() => onSave(sel, name.trim() || players[sel].name)}
-              style={[styles.saveBtn, { backgroundColor: colors.accent, borderRadius: radius.md }]}
-            >
+            <Pressable onPress={() => onSave(sel, name.trim() || players[sel].name)}
+              style={[styles.saveBtn, { backgroundColor: colors.accent, borderRadius: radius.md }]}>
               <ThemedText style={{ color: '#0A0A0F', fontWeight: typography.weight.bold }}>Salva</ThemedText>
             </Pressable>
           </View>
 
           {/* Scryfall */}
           <ThemedText style={{ color: colors.textMuted, fontSize: typography.size.sm, marginBottom: spacing['2'] }}>
-            Sfondo — cerca una carta
+            Cambia sfondo — cerca una carta
           </ThemedText>
           <View style={{ flex: 1 }}>
             <ScryfallSearch
@@ -296,10 +305,13 @@ export default function TrackerScreen() {
   const [showConfig, setShowConfig] = useState(false);
   const [toolbarExpanded, setToolbarExpanded] = useState(false);
   const [editPlayer, setEditPlayer] = useState<number | null>(null);
-  // enabledCounters[0] = P1, enabledCounters[1] = P2 — indipendenti
+  // enabledCounters[0] = P1, enabledCounters[1] = P2 — contatori secondari per-player
   const [enabledCounters, setEnabledCounters] = useState<[Set<SecondaryCounterField>, Set<SecondaryCounterField>]>(
     [new Set(), new Set()]
   );
+  // ringEnabled[0/1] per-player; monarchEnabled globale
+  const [ringEnabled, setRingEnabled] = useState<[boolean, boolean]>([false, false]);
+  const [monarchEnabled, setMonarchEnabled] = useState(false);
 
   const toggleCounter = (playerIdx: number, field: SecondaryCounterField) => {
     setEnabledCounters(prev => {
@@ -309,6 +321,14 @@ export default function TrackerScreen() {
       return next;
     });
   };
+  const toggleRing = (playerIdx: number) => {
+    setRingEnabled(prev => {
+      const next: [boolean, boolean] = [prev[0], prev[1]];
+      next[playerIdx] = !next[playerIdx];
+      return next;
+    });
+  };
+  const toggleMonarch = () => setMonarchEnabled(prev => !prev);
   const [confirmConfig, setConfirmConfig] = useState<{
     title: string; body: string; confirmLabel: string; onConfirm: () => void;
   } | null>(null);
@@ -408,6 +428,10 @@ export default function TrackerScreen() {
               showCounterOverlay={toolbarExpanded}
               enabledCounters={enabledCounters[1]}
               onToggleCounter={f => toggleCounter(1, f)}
+              ringEnabled={ringEnabled[1]}
+              onToggleRing={() => toggleRing(1)}
+              monarchEnabled={monarchEnabled}
+              onToggleMonarch={toggleMonarch}
               monarchId={session.monarchId ?? null}
               onSetRingLevel={level => setRingLevel(1, level)}
               onClaimMonarch={() => claimMonarch(1)}
@@ -427,6 +451,10 @@ export default function TrackerScreen() {
               showCounterOverlay={toolbarExpanded}
               enabledCounters={enabledCounters[0]}
               onToggleCounter={f => toggleCounter(0, f)}
+              ringEnabled={ringEnabled[0]}
+              onToggleRing={() => toggleRing(0)}
+              monarchEnabled={monarchEnabled}
+              onToggleMonarch={toggleMonarch}
               monarchId={session.monarchId ?? null}
               onSetRingLevel={level => setRingLevel(0, level)}
               onClaimMonarch={() => claimMonarch(0)}
@@ -463,6 +491,12 @@ export default function TrackerScreen() {
 const styles = StyleSheet.create({
   panel: {
     flex: 1,
+  },
+  bgPreview: {
+    height: 90,
+    borderWidth: 1,
+    overflow: 'hidden',
+    marginBottom: 12,
   },
   configOverlay: {
     flex: 1,
