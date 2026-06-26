@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { Text } from 'react-native';
 import Animated, {
-  FadeIn,
-  FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -11,64 +10,65 @@ interface Props {
   delta: number | null;
 }
 
-const DISPLAY_MS = 1500;
+const DISPLAY_MS = 1400;
 
 export function DeltaOverlay({ delta }: Props) {
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const labelRef = useRef('');
 
   useEffect(() => {
     if (delta === null) return;
 
     if (timerRef.current) clearTimeout(timerRef.current);
 
+    labelRef.current = delta > 0 ? `+${delta}` : `${delta}`;
+    const moveTo = delta > 0 ? -14 : 14;
+
     opacity.value = 1;
     translateY.value = 0;
-    translateY.value = withTiming(delta > 0 ? -24 : 24, { duration: 400 });
+    translateY.value = withTiming(moveTo, { duration: 350 });
 
     timerRef.current = setTimeout(() => {
       opacity.value = withTiming(0, { duration: 300 });
     }, DISPLAY_MS);
-
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
   }, [delta]);
 
-  const style = useAnimatedStyle(() => ({
+  const animStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
     transform: [{ translateY: translateY.value }],
   }));
 
-  if (delta === null) return null;
-
-  const isPositive = delta > 0;
+  const isPositive = (delta ?? 0) > 0;
   const color = isPositive ? '#2ECC71' : '#E74C3C';
-  const label = isPositive ? `+${delta}` : `${delta}`;
+  const label = delta !== null ? (isPositive ? `+${delta}` : `${delta}`) : labelRef.current;
 
   return (
-    <Animated.Text
-      entering={FadeIn.duration(150)}
-      exiting={FadeOut.duration(300)}
+    <Animated.View
+      pointerEvents="none"
       style={[
         {
           position: 'absolute',
           alignSelf: 'center',
-          top: '35%',
-          fontSize: 48,
-          fontWeight: '900',
-          color,
-          textShadowColor: 'rgba(0,0,0,0.8)',
-          textShadowOffset: { width: 0, height: 2 },
-          textShadowRadius: 8,
-          pointerEvents: 'none',
+          top: '58%',
           zIndex: 10,
         },
-        style,
+        animStyle,
       ]}
     >
-      {label}
-    </Animated.Text>
+      <Text
+        style={{
+          fontSize: 26,
+          fontWeight: '800',
+          color,
+          textShadowColor: 'rgba(0,0,0,0.9)',
+          textShadowOffset: { width: 0, height: 1 },
+          textShadowRadius: 6,
+        }}
+      >
+        {label}
+      </Text>
+    </Animated.View>
   );
 }
