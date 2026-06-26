@@ -3,7 +3,11 @@ export type PanelBackground =
   | { type: 'gradient'; colors: [string, string] }
   | { type: 'scryfall'; uri: string };
 
-export type CounterField = 'life' | 'poison' | 'energy' | 'experience';
+export type SecondaryCounterField = 'poison' | 'energy' | 'experience' | 'rad';
+
+export type ManaField = 'manaW' | 'manaU' | 'manaB' | 'manaR' | 'manaG' | 'manaC';
+
+export type CounterField = 'life' | SecondaryCounterField | ManaField;
 
 export interface LifeEvent {
   playerId: number;
@@ -18,6 +22,13 @@ export interface PlayerState {
   poison: number;
   energy: number;
   experience: number;
+  rad: number;
+  manaW: number;
+  manaU: number;
+  manaB: number;
+  manaR: number;
+  manaG: number;
+  manaC: number;
   commanderDamage: Record<string, number>;
   background: PanelBackground;
 }

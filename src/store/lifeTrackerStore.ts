@@ -16,7 +16,12 @@ import {
 const UNDO_LIMIT = 20;
 
 function makePlayer(name: string, background: PanelBackground, life: number): PlayerState {
-  return { name, life, poison: 0, energy: 0, experience: 0, commanderDamage: {}, background };
+  return {
+    name, life,
+    poison: 0, energy: 0, experience: 0, rad: 0,
+    manaW: 0, manaU: 0, manaB: 0, manaR: 0, manaG: 0, manaC: 0,
+    commanderDamage: {}, background,
+  };
 }
 
 function defaultPlayers(config: GameConfig): PlayerState[] {
@@ -103,9 +108,8 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
             players: session.players.map(p => ({
               ...p,
               life: session.config.startingLife,
-              poison: 0,
-              energy: 0,
-              experience: 0,
+              poison: 0, energy: 0, experience: 0, rad: 0,
+              manaW: 0, manaU: 0, manaB: 0, manaR: 0, manaG: 0, manaC: 0,
               commanderDamage: {},
             })),
             log: [],

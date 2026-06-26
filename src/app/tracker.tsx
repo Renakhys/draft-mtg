@@ -18,7 +18,7 @@ import { ThemedText } from '../components/ThemedText';
 import { useTheme } from '../hooks/useTheme';
 import { useShakeUndo } from '../hooks/useShakeUndo';
 import { resolveBackground, useLifeTrackerStore } from '../store/lifeTrackerStore';
-import { DEFAULT_GAME_CONFIG, GameConfig, PanelBackground } from '../types/lifeTracker';
+import { DEFAULT_GAME_CONFIG, GameConfig, PanelBackground, SecondaryCounterField } from '../types/lifeTracker';
 
 const LIFE_PRESETS = [20, 30, 40] as const;
 const CRITICAL_THRESHOLD = 5;
@@ -293,6 +293,16 @@ export default function TrackerScreen() {
   const [showConfig, setShowConfig] = useState(false);
   const [toolbarExpanded, setToolbarExpanded] = useState(false);
   const [editPlayer, setEditPlayer] = useState<number | null>(null);
+  const [enabledCounters, setEnabledCounters] = useState<Set<SecondaryCounterField>>(new Set());
+
+  const toggleCounter = (field: SecondaryCounterField) => {
+    setEnabledCounters(prev => {
+      const next = new Set(prev);
+      if (next.has(field)) next.delete(field);
+      else next.add(field);
+      return next;
+    });
+  };
   const [confirmConfig, setConfirmConfig] = useState<{
     title: string; body: string; confirmLabel: string; onConfirm: () => void;
   } | null>(null);
@@ -390,6 +400,8 @@ export default function TrackerScreen() {
               isCritical={session.players[1].life <= CRITICAL_THRESHOLD && session.players[1].life > 0}
               isDead={session.players[1].life <= 0 || session.players[1].poison >= 10}
               showCounterOverlay={toolbarExpanded}
+              enabledCounters={enabledCounters}
+              onToggleCounter={toggleCounter}
             />
           </View>
 
@@ -403,6 +415,8 @@ export default function TrackerScreen() {
               isCritical={session.players[0].life <= CRITICAL_THRESHOLD && session.players[0].life > 0}
               isDead={session.players[0].life <= 0 || session.players[0].poison >= 10}
               showCounterOverlay={toolbarExpanded}
+              enabledCounters={enabledCounters}
+              onToggleCounter={toggleCounter}
             />
           </View>
 
