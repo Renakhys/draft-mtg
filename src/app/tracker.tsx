@@ -288,6 +288,9 @@ export default function TrackerScreen() {
   const undo = useLifeTrackerStore(s => s.undo);
   const setBackground = useLifeTrackerStore(s => s.setBackground);
   const setName = useLifeTrackerStore(s => s.setName);
+  const setRingLevel = useLifeTrackerStore(s => s.setRingLevel);
+  const claimMonarch = useLifeTrackerStore(s => s.claimMonarch);
+  const releaseMonarch = useLifeTrackerStore(s => s.releaseMonarch);
   const tick = useLifeTrackerStore(s => s.tick);
 
   const [showConfig, setShowConfig] = useState(false);
@@ -397,13 +400,18 @@ export default function TrackerScreen() {
           <View style={[styles.panel, { transform: [{ rotate: '180deg' }] }]}>
             <LifePanel
               player={session.players[1]}
+              playerIndex={1}
               onDelta={d => applyDelta(1, d, 'life')}
               onCounterDelta={(field, d) => applyDelta(1, d, field)}
               isCritical={session.players[1].life <= CRITICAL_THRESHOLD && session.players[1].life > 0}
-              isDead={session.players[1].life <= 0 || session.players[1].poison >= 10}
+              isDead={session.players[1].life <= 0 || (session.players[1].poison ?? 0) >= 10}
               showCounterOverlay={toolbarExpanded}
               enabledCounters={enabledCounters[1]}
               onToggleCounter={f => toggleCounter(1, f)}
+              monarchId={session.monarchId ?? null}
+              onSetRingLevel={level => setRingLevel(1, level)}
+              onClaimMonarch={() => claimMonarch(1)}
+              onReleaseMonarch={releaseMonarch}
             />
           </View>
 
@@ -411,13 +419,18 @@ export default function TrackerScreen() {
           <View style={styles.panel}>
             <LifePanel
               player={session.players[0]}
+              playerIndex={0}
               onDelta={d => applyDelta(0, d, 'life')}
               onCounterDelta={(field, d) => applyDelta(0, d, field)}
               isCritical={session.players[0].life <= CRITICAL_THRESHOLD && session.players[0].life > 0}
-              isDead={session.players[0].life <= 0 || session.players[0].poison >= 10}
+              isDead={session.players[0].life <= 0 || (session.players[0].poison ?? 0) >= 10}
               showCounterOverlay={toolbarExpanded}
               enabledCounters={enabledCounters[0]}
               onToggleCounter={f => toggleCounter(0, f)}
+              monarchId={session.monarchId ?? null}
+              onSetRingLevel={level => setRingLevel(0, level)}
+              onClaimMonarch={() => claimMonarch(0)}
+              onReleaseMonarch={releaseMonarch}
             />
           </View>
 

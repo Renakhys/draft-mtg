@@ -20,6 +20,7 @@ function makePlayer(name: string, background: PanelBackground, life: number): Pl
     name, life,
     poison: 0, energy: 0, experience: 0, rad: 0,
     manaW: 0, manaU: 0, manaB: 0, manaR: 0, manaG: 0, manaC: 0,
+    ringLevel: 0,
     commanderDamage: {}, background,
   };
 }
@@ -60,6 +61,9 @@ interface LifeTrackerState {
   undo: () => void;
   setBackground: (playerId: number, background: PanelBackground) => void;
   setName: (playerId: number, name: string) => void;
+  setRingLevel: (playerId: number, level: number) => void;
+  claimMonarch: (playerId: number) => void;
+  releaseMonarch: () => void;
   tick: (ms: number) => void;
 }
 
@@ -78,6 +82,7 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
             startedAt: Date.now(),
             elapsedMs: 0,
             active: true,
+            monarchId: null,
           },
         });
       },
@@ -95,6 +100,7 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
             startedAt: Date.now(),
             elapsedMs: 0,
             active: true,
+            monarchId: null,
           },
         });
       },
@@ -110,6 +116,7 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
               life: session.config.startingLife,
               poison: 0, energy: 0, experience: 0, rad: 0,
               manaW: 0, manaU: 0, manaB: 0, manaR: 0, manaG: 0, manaC: 0,
+              ringLevel: 0,
               commanderDamage: {},
             })),
             log: [],
@@ -117,6 +124,7 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
             startedAt: Date.now(),
             elapsedMs: 0,
             active: true,
+            monarchId: null,
           },
         });
       },
@@ -164,6 +172,26 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
         if (!session) return;
         const players = session.players.map((p, i) => (i === playerId ? { ...p, name } : p));
         set({ session: { ...session, players } });
+      },
+
+      setRingLevel(playerId, level) {
+        const { session } = get();
+        if (!session) return;
+        const clamped = Math.max(0, Math.min(4, level));
+        const players = session.players.map((p, i) => (i === playerId ? { ...p, ringLevel: clamped } : p));
+        set({ session: { ...session, players } });
+      },
+
+      claimMonarch(playerId) {
+        const { session } = get();
+        if (!session) return;
+        set({ session: { ...session, monarchId: playerId } });
+      },
+
+      releaseMonarch() {
+        const { session } = get();
+        if (!session) return;
+        set({ session: { ...session, monarchId: null } });
       },
 
       tick(ms) {
