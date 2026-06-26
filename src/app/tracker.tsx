@@ -13,12 +13,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LifePanel } from '../components/LifePanel';
 import { LifeTrackerToolbar } from '../components/LifeTrackerToolbar';
-import { PanelBackgroundPicker } from '../components/PanelBackgroundPicker';
+import { ScryfallSearch } from '../components/ScryfallSearch';
 import { ThemedText } from '../components/ThemedText';
 import { useTheme } from '../hooks/useTheme';
 import { useShakeUndo } from '../hooks/useShakeUndo';
 import { resolveBackground, useLifeTrackerStore } from '../store/lifeTrackerStore';
-import { DEFAULT_GAME_CONFIG, GameConfig } from '../types/lifeTracker';
+import { DEFAULT_GAME_CONFIG, GameConfig, PanelBackground } from '../types/lifeTracker';
 
 const LIFE_PRESETS = [20, 30, 40] as const;
 const CRITICAL_THRESHOLD = 5;
@@ -72,39 +72,93 @@ function ConfirmModal({
 
 // ─── Rename modal ─────────────────────────────────────────────────────────────
 
-function RenameModal({
-  playerName, onSave, onClose,
-}: { playerName: string; onSave: (name: string) => void; onClose: () => void }) {
+// ─── Player edit modal ────────────────────────────────────────────────────────
+
+function PlayerEditModal({
+  players, initialPlayer, onSave, onSetBackground, onClose,
+}: {
+  players: Array<{ name: string }>;
+  initialPlayer: number;
+  onSave: (index: number, name: string) => void;
+  onSetBackground: (index: number, bg: PanelBackground) => void;
+  onClose: () => void;
+}) {
   const { colors, spacing, radius, typography } = useTheme();
-  const [value, setValue] = useState(playerName);
+  const [sel, setSel] = useState(initialPlayer);
+  const [name, setName] = useState(players[initialPlayer].name);
+
+  const switchPlayer = (i: number) => { setSel(i); setName(players[i].name); };
+
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.numpadBackdrop} onPress={onClose} />
-        <View style={[styles.numpadSheet, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-          <ThemedText style={{ fontWeight: typography.weight.semibold, marginBottom: spacing['4'] }}>
-            Rinomina giocatore
+        <Pressable style={{ flex: 1 }} onPress={onClose} />
+        <View style={[styles.editSheet, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+          {/* Header */}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing['4'] }}>
+            <ThemedText style={{ fontWeight: typography.weight.semibold, fontSize: typography.size.lg }}>
+              Modifica giocatore
+            </ThemedText>
+            <Pressable onPress={onClose} hitSlop={12}>
+              <ThemedText style={{ color: colors.textMuted }}>Chiudi</ThemedText>
+            </Pressable>
+          </View>
+
+          {/* Selezione giocatore */}
+          <View style={{ flexDirection: 'row', gap: spacing['2'], marginBottom: spacing['4'] }}>
+            {players.map((p, i) => (
+              <Pressable
+                key={i}
+                onPress={() => switchPlayer(i)}
+                style={[
+                  styles.playerToggle,
+                  {
+                    borderRadius: radius.md,
+                    borderColor: sel === i ? colors.accent : colors.border,
+                    backgroundColor: sel === i ? colors.accent + '20' : 'transparent',
+                  },
+                ]}
+              >
+                <ThemedText style={{ color: sel === i ? colors.accent : colors.textMuted, fontWeight: typography.weight.semibold }}>
+                  {p.name}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </View>
+
+          {/* Nome */}
+          <View style={{ flexDirection: 'row', gap: spacing['2'], marginBottom: spacing['5'] }}>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              returnKeyType="done"
+              onSubmitEditing={() => onSave(sel, name.trim() || players[sel].name)}
+              style={{
+                flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md,
+                paddingHorizontal: spacing['3'], paddingVertical: spacing['2'],
+                color: colors.text, fontSize: typography.size.md,
+              }}
+              placeholder="Nome"
+              placeholderTextColor={colors.textMuted}
+            />
+            <Pressable
+              onPress={() => onSave(sel, name.trim() || players[sel].name)}
+              style={[styles.saveBtn, { backgroundColor: colors.accent, borderRadius: radius.md }]}
+            >
+              <ThemedText style={{ color: '#0A0A0F', fontWeight: typography.weight.bold }}>Salva</ThemedText>
+            </Pressable>
+          </View>
+
+          {/* Scryfall */}
+          <ThemedText style={{ color: colors.textMuted, fontSize: typography.size.sm, marginBottom: spacing['2'] }}>
+            Sfondo — cerca una carta
           </ThemedText>
-          <TextInput
-            value={value}
-            onChangeText={setValue}
-            autoFocus
-            selectTextOnFocus
-            returnKeyType="done"
-            onSubmitEditing={() => { onSave(value.trim() || playerName); onClose(); }}
-            style={{
-              borderWidth: 1, borderColor: colors.accent, borderRadius: radius.md,
-              paddingHorizontal: spacing['4'], paddingVertical: spacing['3'],
-              color: colors.text, fontSize: typography.size.xl,
-              marginBottom: spacing['4'],
-            }}
-          />
-          <Pressable
-            onPress={() => { onSave(value.trim() || playerName); onClose(); }}
-            style={[styles.startBtn, { backgroundColor: colors.accent, borderRadius: radius.lg }]}
-          >
-            <ThemedText style={{ color: '#0A0A0F', fontWeight: typography.weight.bold }}>Salva</ThemedText>
-          </Pressable>
+          <View style={{ flex: 1 }}>
+            <ScryfallSearch
+              onSelect={uri => { onSetBackground(sel, { type: 'scryfall', uri }); onClose(); }}
+              bottomPadding={0}
+            />
+          </View>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -312,42 +366,6 @@ function NumpadModal({
   );
 }
 
-// ─── Winner overlay ──────────────────────────────────────────────────────────
-
-function WinnerOverlay({
-  winnerName,
-  onRematch,
-  onNewGame,
-}: {
-  winnerName: string;
-  onRematch: () => void;
-  onNewGame: () => void;
-}) {
-  const { colors, spacing, radius, typography } = useTheme();
-  return (
-    <View style={[styles.winnerOverlay, { backgroundColor: 'rgba(0,0,0,0.82)' }]}>
-      <ThemedText style={{ color: colors.accent, fontSize: typography.size['4xl'], fontWeight: typography.weight.extrabold, textAlign: 'center', marginBottom: spacing['2'] }}>
-        {winnerName}
-      </ThemedText>
-      <ThemedText style={{ color: colors.textMuted, fontSize: typography.size.lg, marginBottom: spacing['10'] }}>
-        ha vinto!
-      </ThemedText>
-      <Pressable
-        onPress={onRematch}
-        style={[styles.winBtn, { backgroundColor: colors.accent, borderRadius: radius.lg, marginBottom: spacing['3'] }]}
-      >
-        <ThemedText style={{ color: '#0A0A0F', fontWeight: typography.weight.bold }}>Rivincita</ThemedText>
-      </Pressable>
-      <Pressable
-        onPress={onNewGame}
-        style={[styles.winBtn, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg }]}
-      >
-        <ThemedText style={{ color: colors.text }}>Nuova partita</ThemedText>
-      </Pressable>
-    </View>
-  );
-}
-
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
 export default function TrackerScreen() {
@@ -374,8 +392,7 @@ export default function TrackerScreen() {
 
   const [showConfig, setShowConfig] = useState(false);
   const [showNumpad, setShowNumpad] = useState(false);
-  const [bgPickerPlayer, setBgPickerPlayer] = useState<number | null>(null);
-  const [renamePlayerIdx, setRenamePlayerIdx] = useState<number | null>(null);
+  const [editPlayer, setEditPlayer] = useState<number | null>(null);
   const [confirmConfig, setConfirmConfig] = useState<{
     title: string; body: string; confirmLabel: string; onConfirm: () => void;
   } | null>(null);
@@ -436,17 +453,10 @@ export default function TrackerScreen() {
     });
   };
 
-  const handleNewGame = () => setShowConfig(true);
-
-  // Determina vincitore/perdente
-  const winner = session?.players.findIndex(p => p.life <= 0 || p.poison >= 10);
-  const hasWinner = winner !== undefined && winner >= 0;
-  const winnerName = hasWinner && session ? session.players[winner === 0 ? 1 : 0].name : '';
-
   const timerLabel = formatTimer(session?.elapsedMs ?? 0);
   const canUndo = (session?.undoStack.length ?? 0) > 0;
 
-  useShakeUndo(undo, !!session && !hasWinner);
+  useShakeUndo(undo, !!session);
 
   if (!session && !showConfig) return <View style={{ flex: 1, backgroundColor: '#0A0A0F' }} />;
 
@@ -476,7 +486,7 @@ export default function TrackerScreen() {
               player={session.players[1]}
               onDelta={d => applyDelta(1, d, 'life')}
               onCounterDelta={(field, d) => applyDelta(1, d, field)}
-              onBackgroundLongPress={() => setBgPickerPlayer(1)}
+              onBackgroundLongPress={() => setEditPlayer(1)}
               isCritical={session.players[1].life <= CRITICAL_THRESHOLD && session.players[1].life > 0}
               isDead={session.players[1].life <= 0 || session.players[1].poison >= 10}
             />
@@ -488,7 +498,7 @@ export default function TrackerScreen() {
               player={session.players[0]}
               onDelta={d => applyDelta(0, d, 'life')}
               onCounterDelta={(field, d) => applyDelta(0, d, field)}
-              onBackgroundLongPress={() => setBgPickerPlayer(0)}
+              onBackgroundLongPress={() => setEditPlayer(0)}
               isCritical={session.players[0].life <= CRITICAL_THRESHOLD && session.players[0].life > 0}
               isDead={session.players[0].life <= 0 || session.players[0].poison >= 10}
             />
@@ -496,25 +506,13 @@ export default function TrackerScreen() {
 
           {/* Toolbar centrale */}
           <LifeTrackerToolbar
-            p1Name={session.players[0].name}
-            p2Name={session.players[1].name}
-            onRenamePlayer={setRenamePlayerIdx}
-            onBgPlayer={setBgPickerPlayer}
+            onPlayerEdit={() => setEditPlayer(0)}
             onUndo={undo}
             onNumpad={() => setShowNumpad(true)}
             onReset={handleReset}
             canUndo={canUndo}
             timerLabel={timerLabel}
           />
-
-          {/* Overlay vincitore */}
-          {hasWinner && (
-            <WinnerOverlay
-              winnerName={winnerName}
-              onRematch={resetSession}
-              onNewGame={handleNewGame}
-            />
-          )}
 
           {/* Numpad */}
           <NumpadModal
@@ -523,22 +521,14 @@ export default function TrackerScreen() {
             onApply={(pid, delta) => applyDelta(pid, delta, 'life')}
           />
 
-          {/* Background picker */}
-          {bgPickerPlayer !== null && (
-            <PanelBackgroundPicker
-              visible
-              playerName={session.players[bgPickerPlayer].name}
-              onSelect={bg => setBackground(bgPickerPlayer, bg)}
-              onClose={() => setBgPickerPlayer(null)}
-            />
-          )}
-
-          {/* Rename modal */}
-          {renamePlayerIdx !== null && (
-            <RenameModal
-              playerName={session.players[renamePlayerIdx].name}
-              onSave={name => setName(renamePlayerIdx, name)}
-              onClose={() => setRenamePlayerIdx(null)}
+          {/* Player edit modal (nome + sfondo Scryfall) */}
+          {editPlayer !== null && (
+            <PlayerEditModal
+              players={session.players}
+              initialPlayer={editPlayer}
+              onSave={(idx, name) => setName(idx, name)}
+              onSetBackground={(idx, bg) => setBackground(idx, bg)}
+              onClose={() => setEditPlayer(null)}
             />
           )}
         </>
@@ -613,16 +603,19 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: 'center',
   },
-  winnerOverlay: {
-    ...StyleSheet.absoluteFill,
+  editSheet: {
+    borderTopWidth: 1,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 24,
+    paddingBottom: 8,
+    maxHeight: '80%',
+    flex: 1,
+  },
+  saveBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 32,
-    zIndex: 200,
-  },
-  winBtn: {
-    width: '100%',
-    paddingVertical: 14,
-    alignItems: 'center',
   },
 });
