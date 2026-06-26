@@ -52,7 +52,6 @@ export function DeltaOverlay({ delta }: Props) {
           position: 'absolute',
           alignSelf: 'center',
           top: '58%',
-          zIndex: 10,
         },
         animStyle,
       ]}

@@ -148,14 +148,16 @@ export function LifePanel({
   return (
     <Pressable style={styles.container} onLongPress={onBackgroundLongPress} delayLongPress={600}>
 
-      {/* zIndex 0-1: sfondi */}
-      <Animated.View style={[StyleSheet.absoluteFill, styles.z0, snapStyle]}>
+      {/* 1. Sfondo */}
+      <Animated.View style={[StyleSheet.absoluteFill, snapStyle]}>
         <PanelBg bg={player.background} />
       </Animated.View>
-      <View style={[StyleSheet.absoluteFill, styles.z1, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
 
-      {/* zIndex 2: tap zones (ricevono i touch, ma sotto il testo) */}
-      <View style={[StyleSheet.absoluteFill, styles.z2, { flexDirection: 'column' }]}>
+      {/* 2. Overlay scuro */}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
+
+      {/* 3. Tap zones — prime nel DOM, quindi sotto il contenuto visivo */}
+      <View style={[StyleSheet.absoluteFill, { flexDirection: 'column' }]}>
         <Pressable
           style={({ pressed }) => [styles.zone, pressed && { backgroundColor: 'rgba(255,255,255,0.06)' }]}
           onPress={() => { if (!isDead) { handleDelta(1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } }}
@@ -163,9 +165,7 @@ export function LifePanel({
           onPressOut={stopRepeat}
           delayLongPress={300}
           disabled={isDead}
-        >
-          <ThemedText style={styles.zoneHint}>▲</ThemedText>
-        </Pressable>
+        />
         <Pressable
           style={({ pressed }) => [styles.zone, pressed && { backgroundColor: 'rgba(255,255,255,0.06)' }]}
           onPress={() => { if (!isDead) { handleDelta(-1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } }}
@@ -173,29 +173,38 @@ export function LifePanel({
           onPressOut={stopRepeat}
           delayLongPress={300}
           disabled={isDead}
-        >
-          <ThemedText style={styles.zoneHint}>▼</ThemedText>
-        </Pressable>
+        />
       </View>
 
-      {/* zIndex 3: vita, nome, contatori, skull */}
-      <View style={[styles.lifeContainer, styles.z3]} pointerEvents="none">
+      {/* 4. Frecce hint (sopra i Pressable, pointerEvents none) */}
+      <View style={[StyleSheet.absoluteFill, { flexDirection: 'column' }]} pointerEvents="none">
+        <View style={styles.zone}>
+          <ThemedText style={styles.zoneHint}>▲</ThemedText>
+        </View>
+        <View style={styles.zone}>
+          <ThemedText style={styles.zoneHint}>▼</ThemedText>
+        </View>
+      </View>
+
+      {/* 5. Vita al centro — dopo i Pressable → sopra nel DOM → visibile */}
+      <View style={styles.lifeContainer} pointerEvents="none">
         <ThemedText style={[styles.lifeText, { color: isDead ? '#E74C3C' : '#FAFAFA' }]}>
           {player.life}
         </ThemedText>
       </View>
 
+      {/* 6. Skull, contatori, nome */}
       {isDead && (
-        <View style={[styles.skullContainer, styles.z3]} pointerEvents="none">
+        <View style={styles.skullContainer} pointerEvents="none">
           <ThemedText style={{ fontSize: 32 }}>💀</ThemedText>
         </View>
       )}
 
-      <View style={[styles.countersRow, styles.z3]} pointerEvents="box-none">
+      <View style={styles.countersRow} pointerEvents="box-none">
         <SecondaryCounters player={player} onDelta={onCounterDelta} />
       </View>
 
-      <View style={[styles.nameRow, styles.z3]} pointerEvents="box-none">
+      <View style={styles.nameRow} pointerEvents="box-none">
         {editingName ? (
           <TextInput
             value={nameInput}
@@ -234,15 +243,15 @@ export function LifePanel({
         )}
       </View>
 
-      {/* zIndex 4: delta overlay */}
+      {/* 7. Delta overlay — dopo il contenuto statico, non sopra gli effetti */}
       <DeltaOverlay delta={pendingDelta} />
 
-      {/* zIndex 9-10: effetti visivi sopra tutto */}
+      {/* 8. Effetti visivi — ultimi nel DOM, sopra tutto */}
       <Animated.View
-        style={[StyleSheet.absoluteFill, styles.z9, { borderWidth: 3, borderColor: '#E74C3C' }, criticalBorderStyle]}
+        style={[StyleSheet.absoluteFill, { borderWidth: 3, borderColor: '#E74C3C' }, criticalBorderStyle]}
         pointerEvents="none"
       />
-      <Animated.View style={[StyleSheet.absoluteFill, styles.z10, flashStyle]} pointerEvents="none" />
+      <Animated.View style={[StyleSheet.absoluteFill, flashStyle]} pointerEvents="none" />
 
     </Pressable>
   );
@@ -251,15 +260,7 @@ export function LifePanel({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    // overflow: 'hidden' rimosso: su Android può azzerare il contesto di stacking
-    // rendendo zIndex inefficaci tra elementi absolute
   },
-  z0:  { zIndex: 0 },
-  z1:  { zIndex: 1 },
-  z2:  { zIndex: 2 },
-  z3:  { zIndex: 3 },
-  z9:  { zIndex: 9 },
-  z10: { zIndex: 10 },
   zone: {
     flex: 1,
     alignItems: 'center',
