@@ -164,6 +164,16 @@ export const useDraftStore = create<DraftState>((set, get) => ({
         score_2: 0,
       });
     }
+    if (playerIds.length % 2 === 1) {
+      const byePlayer = playerIds[playerIds.length - 1];
+      round1Inserts.push({
+        round_id: firstRound.id,
+        player_1_id: byePlayer,
+        player_2_id: byePlayer,
+        score_1: 2,
+        score_2: 0,
+      });
+    }
     const { data: round1Data, error: round1Error } = await supabase
       .from('matches')
       .insert(round1Inserts)
@@ -225,7 +235,7 @@ export const useDraftStore = create<DraftState>((set, get) => ({
       round_id: newRound.id,
       player_1_id: p1,
       player_2_id: p2,
-      score_1: 0,
+      score_1: p1 === p2 ? 2 : 0,
       score_2: 0,
     }));
     const { data: matchesData, error: matchesError } = await supabase
@@ -336,7 +346,7 @@ export const useDraftStore = create<DraftState>((set, get) => ({
   completeDraft: async (draftId, standings, allMatches) => {
     const statsRows = standings.map((row) => {
       const faced = allMatches
-        .filter((m) => m.player_1_id === row.playerId || m.player_2_id === row.playerId)
+        .filter((m) => m.player_1_id !== m.player_2_id && (m.player_1_id === row.playerId || m.player_2_id === row.playerId))
         .map((m) => (m.player_1_id === row.playerId ? m.player_2_id : m.player_1_id));
       return {
         draft_id: draftId,

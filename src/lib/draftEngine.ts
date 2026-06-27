@@ -84,6 +84,12 @@ export function standingsFromMatches(
   for (const pid of playerIds) rec[pid] = { w: 0, l: 0, d: 0, gw: 0, gl: 0, gp: 0, opponents: [] };
 
   for (const m of matches) {
+    if (m.player_1_id === m.player_2_id) {
+      // bye: automatic match win (2-0), no opponent for tiebreakers
+      const r = rec[m.player_1_id];
+      if (r) { r.w++; r.gw += 2; r.gp += 2; }
+      continue;
+    }
     const r1 = rec[m.player_1_id];
     const r2 = rec[m.player_2_id];
     if (!r1 || !r2) continue;
@@ -134,8 +140,15 @@ export function generatePairings(
   standings: StandingsRow[],
   playedMatches: Match[],
 ): Pairing[] {
+  // Exclude bye matches from the "already faced" set
   const faced = new Set(
-    playedMatches.map((m) => [m.player_1_id, m.player_2_id].sort().join('-')),
+    playedMatches
+      .filter((m) => m.player_1_id !== m.player_2_id)
+      .map((m) => [m.player_1_id, m.player_2_id].sort().join('-')),
+  );
+  // Track who received a bye already; prefer giving byes to players who haven't had one
+  const hadBye = new Set(
+    playedMatches.filter((m) => m.player_1_id === m.player_2_id).map((m) => m.player_1_id),
   );
   const order = standings.map((s) => s.playerId);
   const used = new Set<number>();
@@ -152,5 +165,14 @@ export function generatePairings(
       used.add(opponent);
     }
   }
+
+  // Any unpaired player receives a bye (prefer players who haven't had one yet)
+  const unpaired = order.filter((pid) => !used.has(pid));
+  if (unpaired.length > 0) {
+    const byePlayer =
+      unpaired.find((pid) => !hadBye.has(pid)) ?? unpaired[0];
+    pairings.push([byePlayer, byePlayer] as const);
+  }
+
   return pairings;
 }

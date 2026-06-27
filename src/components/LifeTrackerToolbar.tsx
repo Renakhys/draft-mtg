@@ -53,6 +53,7 @@ export function LifeTrackerToolbar({
 
   return (
     <View style={styles.wrap} pointerEvents="box-none">
+      {/* Expanding bar — left + right sides around a fixed-width spacer */}
       <Animated.View
         style={[
           styles.bar,
@@ -68,25 +69,26 @@ export function LifeTrackerToolbar({
           barStyle,
         ]}
       >
-        {/* Lato sinistro: modifica giocatori + undo */}
         <View style={styles.left}>
           <Btn label="✏" onPress={() => doClose(onPlayerEdit)} />
           <Btn label="↩" onPress={() => doClose(onUndo)} disabled={!canUndo} />
         </View>
-
-        {/* Centro: toggle */}
-        <Pressable onPress={toggle} style={styles.center} hitSlop={10}>
-          <Text style={[styles.ico, { color: IC, letterSpacing: expanded ? 0 : 3 }]}>
-            {expanded ? '✕' : '···'}
-          </Text>
-        </Pressable>
-
-        {/* Lato destro: reset + esci */}
+        {/* Spacer that reserves the center slot — no flex children here */}
+        <View style={{ width: PILL_H, flexShrink: 0 }} />
         <View style={styles.right}>
           <Btn label="↺" onPress={() => doClose(onReset)} />
           <Btn label="←" onPress={() => router.back()} />
         </View>
       </Animated.View>
+
+      {/* Center toggle — anchored at wrap's left edge (= screen 50%), never moves */}
+      <Pressable onPress={toggle} hitSlop={10} style={styles.center}>
+        {({ pressed }) => (
+          <Text style={[styles.ico, { color: IC, letterSpacing: expanded ? 0 : 3, opacity: pressed ? 0.4 : 1 }]}>
+            {expanded ? '✕' : '···'}
+          </Text>
+        )}
+      </Pressable>
     </View>
   );
 }
@@ -114,11 +116,13 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   center: {
+    position: 'absolute',
+    left: -(PILL_H / 2),
+    top: 0,
     width: PILL_H,
     height: PILL_H,
     alignItems: 'center',
     justifyContent: 'center',
-    flexShrink: 0,
   },
   right: {
     flex: 1,

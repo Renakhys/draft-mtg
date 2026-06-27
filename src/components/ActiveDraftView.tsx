@@ -3,6 +3,7 @@ import { Alert, Modal, Pressable, RefreshControl, ScrollView, TextInput, View } 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import type { DeckColorField } from './DeckColorPicker';
+import { ByeCard } from './ByeCard';
 import { MatchCard } from './MatchCard';
 import { SectionCard } from './SectionCard';
 import { StandingsRow } from './StandingsRow';
@@ -336,23 +337,33 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
                     </Pressable>
                     {!isCollapsed && (
                       <View style={{ gap: spacing['3'] }}>
-                        {(matches[round.id] ?? []).map((match) => (
-                          <MatchCard
-                            key={match.id}
-                            match={match}
-                            player1Name={playerMap.get(match.player_1_id)?.name ?? '?'}
-                            player2Name={playerMap.get(match.player_2_id)?.name ?? '?'}
-                            player1AvatarUrl={playerMap.get(match.player_1_id)?.profile_customization?.avatar_url}
-                            player1CropX={playerMap.get(match.player_1_id)?.profile_customization?.crop_x}
-                            player1CropY={playerMap.get(match.player_1_id)?.profile_customization?.crop_y}
-                            player2AvatarUrl={playerMap.get(match.player_2_id)?.profile_customization?.avatar_url}
-                            player2CropX={playerMap.get(match.player_2_id)?.profile_customization?.crop_x}
-                            player2CropY={playerMap.get(match.player_2_id)?.profile_customization?.crop_y}
-                            onSave={updateMatch}
-                            readonly={round.id !== lastRound?.id || roundConcluded}
-                            onTrackerPress={() => handleTrackerPress(match.id, match.player_1_id, match.player_2_id)}
-                          />
-                        ))}
+                        {(matches[round.id] ?? []).map((match) => {
+                          if (match.player_1_id === match.player_2_id) {
+                            return (
+                              <ByeCard
+                                key={match.id}
+                                playerName={playerMap.get(match.player_1_id)?.name ?? '?'}
+                              />
+                            );
+                          }
+                          return (
+                            <MatchCard
+                              key={match.id}
+                              match={match}
+                              player1Name={playerMap.get(match.player_1_id)?.name ?? '?'}
+                              player2Name={playerMap.get(match.player_2_id)?.name ?? '?'}
+                              player1AvatarUrl={playerMap.get(match.player_1_id)?.profile_customization?.avatar_url}
+                              player1CropX={playerMap.get(match.player_1_id)?.profile_customization?.crop_x}
+                              player1CropY={playerMap.get(match.player_1_id)?.profile_customization?.crop_y}
+                              player2AvatarUrl={playerMap.get(match.player_2_id)?.profile_customization?.avatar_url}
+                              player2CropX={playerMap.get(match.player_2_id)?.profile_customization?.crop_x}
+                              player2CropY={playerMap.get(match.player_2_id)?.profile_customization?.crop_y}
+                              onSave={updateMatch}
+                              readonly={round.id !== lastRound?.id || roundConcluded}
+                              onTrackerPress={() => handleTrackerPress(match.id, match.player_1_id, match.player_2_id)}
+                            />
+                          );
+                        })}
                         {isLastCompleted && !addingRound && (
                           <ThemedPressable
                             label="Undo Round"
