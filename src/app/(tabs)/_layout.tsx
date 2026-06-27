@@ -47,6 +47,7 @@ export default function TabLayout() {
           ),
         }}
       />
+      {/*
       <Tabs.Screen
         name="test"
         options={{
@@ -56,6 +57,7 @@ export default function TabLayout() {
           ),
         }}
       />
+    */}
       <Tabs.Screen
         name="tracker-tab"
         options={{

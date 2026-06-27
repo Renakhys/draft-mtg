@@ -1,7 +1,7 @@
 import { Appearance, ScrollView, useColorScheme, View } from "react-native";
-import { ThemedView } from "../../components/ThemedView";
-import { ThemedText } from "../../components/ThemedText";
 import { ThemedPressable } from "../../components/ThemedPressable";
+import { ThemedText } from "../../components/ThemedText";
+import { ThemedView } from "../../components/ThemedView";
 import { useTheme } from "../../hooks/useTheme";
 import { toast } from "../../lib/toast";
 

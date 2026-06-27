@@ -17,14 +17,12 @@ export function ThemedText({ style, variant = 'default', ...props }: Props) {
           fontSize: typography.size['3xl'],
           fontWeight: typography.weight.bold,
           color: colors.text,
-          lineHeight: typography.size['3xl'] * typography.lineHeight.tight,
         };
       case 'subtitle':
         return {
           fontSize: typography.size.xl,
           fontWeight: typography.weight.semibold,
           color: colors.text,
-          lineHeight: typography.size.xl * typography.lineHeight.normal,
         };
       case 'label':
         return {
@@ -50,7 +48,6 @@ export function ThemedText({ style, variant = 'default', ...props }: Props) {
           fontSize: typography.size.md,
           fontWeight: typography.weight.regular,
           color: colors.text,
-          lineHeight: typography.size.md * typography.lineHeight.normal,
         };
     }
   })();

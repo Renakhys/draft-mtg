@@ -55,10 +55,10 @@ export const ALL_SECONDARY: ReadonlyArray<{
 
 // ── Ring Tempts You levels ────────────────────────────────────────────────────
 const RING_LEVELS = [
-  { n: 1, desc: "Il portatore è leggendario e non può essere bloccato da creature con forza superiore." },
-  { n: 2, desc: "Il portatore ha menace." },
-  { n: 3, desc: "Il portatore ha ombra." },
-  { n: 4, desc: "Il portatore ha calpestio e legame con la vita." },
+  { n: 1, desc: 'Your Ring-bearer is legendary and can\'t be blocked by creatures with greater power.' },
+  { n: 2, desc: 'Whenever your Ring-bearer attacks, draw a card, then discard a card.' },
+  { n: 3, desc: 'Whenever your Ring-bearer becomes blocked by a creature, that creature\'s controller sacrifices it at the end of combat.' },
+  { n: 4, desc: 'Whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life.' },
 ] as const;
 
 // ── Tipi carousel ─────────────────────────────────────────────────────────────
