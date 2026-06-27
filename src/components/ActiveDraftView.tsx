@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useMutation, useQuery } from 'convex/react';
+import { Ionicons } from '@expo/vector-icons';
+import { useRef, useState } from 'react';
 import { Alert, Modal, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { api } from '../../convex/_generated/api';
 import type { DeckColorField } from './DeckColorPicker';
 import { ByeCard } from './ByeCard';
 import { MatchCard } from './MatchCard';
@@ -12,31 +15,38 @@ import { ThemedText } from './ThemedText';
 import { ThemedView } from './ThemedView';
 import { useTheme } from '../hooks/useTheme';
 import { generatePairings, standingsFromMatches, standingsFromStats } from '../lib/draftEngine';
-import { useDraftStore } from '../store/draftStore';
-import { usePlayerStore } from '../store/playerStore';
-import type { Draft } from '../types/types';
+import type { Draft, Match, Round } from '../types/types';
 
 const H_PAD = 6 as const;
 const MAX_ROUNDS = 3;
 
 export function ActiveDraftView({ draft }: { draft: Draft }) {
   const { spacing, colors } = useTheme();
-  const { players } = usePlayerStore();
-  const {
-    fetchDraftDetails, playerStats, rounds, matches, decks,
-    updateMatch, addRoundWithMatches, completeRound, uncompleteRound,
-    deleteRound, completeDraft, upsertDeck, renameDraft, deleteDraft,
-  } = useDraftStore();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const [refreshing, setRefreshing] = useState(false);
+  // ── Convex queries (reactive) ─────────────────────────────────────────────
+  const players = useQuery(api.players.list) ?? [];
+  const details = useQuery(api.drafts.details, { draftId: draft.id as any });
+
+  // ── Convex mutations ──────────────────────────────────────────────────────
+  const updateScoreMutation = useMutation(api.drafts.updateMatchScore);
+  const addRoundMutation = useMutation(api.drafts.addRoundWithMatches);
+  const completeRoundMutation = useMutation(api.drafts.completeRound);
+  const uncompleteRoundMutation = useMutation(api.drafts.uncompleteRound);
+  const deleteRoundMutation = useMutation(api.drafts.deleteRound);
+  const completeDraftMutation = useMutation(api.drafts.complete);
+  const upsertDeckMutation = useMutation(api.drafts.upsertDeck);
+  const renameDraftMutation = useMutation(api.drafts.rename);
+  const deleteDraftMutation = useMutation(api.drafts.remove);
+
+  // ── Local UI state ────────────────────────────────────────────────────────
   const [addingRound, setAddingRound] = useState(false);
   const [closingDraft, setClosingDraft] = useState(false);
   const [undoingRound, setUndoingRound] = useState(false);
   const [roundConcluded, setRoundConcluded] = useState(false);
-  const [expandedPlayerId, setExpandedPlayerId] = useState<number | null>(null);
-  const [collapsedRounds, setCollapsedRounds] = useState<Set<number>>(new Set());
+  const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null);
+  const [collapsedRounds, setCollapsedRounds] = useState<Set<string>>(new Set());
 
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [editName, setEditName] = useState('');
@@ -44,50 +54,55 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
   const [deletingDraft, setDeletingDraft] = useState(false);
   const editInputRef = useRef<TextInput>(null);
 
-  useEffect(() => {
-    fetchDraftDetails(draft.id);
-  }, [draft.id]);
+  // ── Derived data ──────────────────────────────────────────────────────────
+  const draftRounds: Round[] = details?.rounds ?? [];
+  const allMatches: Match[] = details?.matches ?? [];
+  const stats = details?.stats ?? [];
+  const draftDecks = details?.decks ?? [];
 
-  useEffect(() => {
-    const current = rounds[draft.id] ?? [];
-    if (current.length > 1) {
-      setCollapsedRounds((prev) => {
-        const next = new Set(prev);
-        for (let i = 0; i < current.length - 1; i++) next.add(current[i].id);
-        return next;
-      });
-    }
-  }, [rounds[draft.id]?.length, draft.id]);
+  const matchesByRound = new Map<string, Match[]>();
+  for (const m of allMatches) {
+    const arr = matchesByRound.get(m.round_id) ?? [];
+    arr.push(m);
+    matchesByRound.set(m.round_id, arr);
+  }
 
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await fetchDraftDetails(draft.id);
-    setRefreshing(false);
-  };
-
-  const stats = playerStats[draft.id] ?? [];
-  const draftRounds = rounds[draft.id] ?? [];
-  const allMatches = draftRounds.flatMap((r) => matches[r.id] ?? []);
-  const lastRound = draftRounds[draftRounds.length - 1];
+  const lastRound = draftRounds[draftRounds.length - 1] ?? null;
   const lastCompletedRound = [...draftRounds].reverse().find((r) => r.completed) ?? null;
   const lastCompletedIdx = lastCompletedRound
     ? draftRounds.findIndex((r) => r.id === lastCompletedRound.id)
     : -1;
   const roundAfterCompleted = lastCompletedIdx >= 0 ? (draftRounds[lastCompletedIdx + 1] ?? null) : null;
-  const lastRoundMatches = lastRound ? (matches[lastRound.id] ?? []) : [];
+  const lastRoundMatches = lastRound ? (matchesByRound.get(lastRound.id) ?? []) : [];
   const allMatchesPlayed =
     lastRoundMatches.length > 0 && lastRoundMatches.every((m) => m.score_1 + m.score_2 > 0);
   const completedMatches = (allMatchesPlayed ? draftRounds : draftRounds.slice(0, -1)).flatMap(
-    (r) => matches[r.id] ?? [],
+    (r) => matchesByRound.get(r.id) ?? [],
   );
+
   const standings =
     stats.length > 0
       ? standingsFromStats(stats, draft.player_ids)
       : standingsFromMatches(draft.player_ids, completedMatches);
-  const playerMap = new Map(players.map((p) => [p.id, p]));
-  const draftDecks = decks[draft.id] ?? [];
 
-  const handleColorToggle = (playerId: number, field: DeckColorField) => {
+  const playerMap = new Map(players.map((p) => [p.id, p]));
+
+  // Collapse older rounds automatically when a new one appears
+  const prevRoundCount = useRef(0);
+  if (draftRounds.length > prevRoundCount.current) {
+    prevRoundCount.current = draftRounds.length;
+    if (draftRounds.length > 1) {
+      setCollapsedRounds((prev) => {
+        const next = new Set(prev);
+        for (let i = 0; i < draftRounds.length - 1; i++) next.add(draftRounds[i].id);
+        return next;
+      });
+    }
+  }
+
+  // ── Handlers ──────────────────────────────────────────────────────────────
+
+  const handleColorToggle = (playerId: string, field: DeckColorField) => {
     const deck = draftDecks.find((d) => d.player_id === playerId);
     const current = {
       is_white: deck?.is_white ?? false,
@@ -97,20 +112,29 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
       is_green: deck?.is_green ?? false,
       is_colorless: deck?.is_colorless ?? false,
     };
-    upsertDeck(draft.id, playerId, { ...current, [field]: !current[field] }).catch(() => {});
+    upsertDeckMutation({
+      draftId: draft.id as any,
+      playerId: playerId as any,
+      ...current,
+      [field]: !current[field],
+    }).catch(() => {});
   };
 
   const handleCompleteRound = async () => {
     if (!lastRound) return;
     setAddingRound(true);
     try {
-      await completeRound(lastRound.id);
+      await completeRoundMutation({ roundId: lastRound.id as any });
       if (draftRounds.length >= MAX_ROUNDS) {
         setRoundConcluded(true);
         setCollapsedRounds((prev) => new Set(prev).add(lastRound.id));
       } else {
         const pairings = generatePairings(standings, allMatches);
-        await addRoundWithMatches(draft.id, pairings);
+        await addRoundMutation({
+          draftId: draft.id as any,
+          roundNumber: draftRounds.length + 1,
+          pairings: pairings.map(([p1, p2]) => [p1, p2]) as any,
+        });
       }
     } finally {
       setAddingRound(false);
@@ -120,7 +144,32 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
   const handleCloseDraft = async () => {
     setClosingDraft(true);
     try {
-      await completeDraft(draft.id, standings, allMatches);
+      const facedMap = new Map<string, string[]>();
+      for (const m of allMatches) {
+        if (m.player_1_id !== m.player_2_id) {
+          facedMap.set(m.player_1_id, [...(facedMap.get(m.player_1_id) ?? []), m.player_2_id]);
+          facedMap.set(m.player_2_id, [...(facedMap.get(m.player_2_id) ?? []), m.player_1_id]);
+        }
+      }
+      await completeDraftMutation({
+        draftId: draft.id as any,
+        standings: standings.map((row) => ({
+          playerId: row.playerId as any,
+          rank: row.rank,
+          points: row.points,
+          matchWins: row.matchWins,
+          matchLosses: row.matchLosses,
+          matchDraws: row.matchDraws,
+          matchPlayed: row.matchPlayed,
+          gamesWon: row.gamesWon,
+          gamesLost: row.gamesLost,
+          mwp: row.mwp,
+          gwp: row.gwp,
+          omwp: row.omwp,
+          ogwp: row.ogwp,
+          facedOpponents: (facedMap.get(row.playerId) ?? []) as any,
+        })),
+      });
     } finally {
       setClosingDraft(false);
     }
@@ -130,8 +179,8 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
     if (!lastCompletedRound) return;
     setUndoingRound(true);
     try {
-      if (roundAfterCompleted) await deleteRound(roundAfterCompleted.id);
-      await uncompleteRound(lastCompletedRound.id);
+      if (roundAfterCompleted) await deleteRoundMutation({ roundId: roundAfterCompleted.id as any });
+      await uncompleteRoundMutation({ roundId: lastCompletedRound.id as any });
       if (roundConcluded) setRoundConcluded(false);
     } finally {
       setUndoingRound(false);
@@ -149,7 +198,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
     if (!trimmed || trimmed === draft.name) { setEditModalVisible(false); return; }
     setSavingName(true);
     try {
-      await renameDraft(draft.id, trimmed);
+      await renameDraftMutation({ draftId: draft.id as any, name: trimmed });
       setEditModalVisible(false);
     } finally {
       setSavingName(false);
@@ -169,7 +218,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
             setEditModalVisible(false);
             setDeletingDraft(true);
             try {
-              await deleteDraft(draft.id);
+              await deleteDraftMutation({ draftId: draft.id as any });
             } finally {
               setDeletingDraft(false);
             }
@@ -179,15 +228,15 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
     );
   };
 
-  const buildColorsString = (playerId: number): string => {
-    const deck = draftDecks.find(d => d.player_id === playerId);
+  const buildColorsString = (playerId: string): string => {
+    const deck = draftDecks.find((d) => d.player_id === playerId);
     if (!deck) return '';
     return (['is_white', 'is_blue', 'is_black', 'is_red', 'is_green'] as const)
-      .filter(f => deck[f])
+      .filter((f) => deck[f])
       .join(',');
   };
 
-  const handleTrackerPress = (matchId: number, p1Id: number, p2Id: number) => {
+  const handleTrackerPress = (matchId: string, p1Id: string, p2Id: string) => {
     const p1 = playerMap.get(p1Id);
     const p2 = playerMap.get(p2Id);
     const params: Record<string, string> = {
@@ -202,17 +251,20 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
     const p2Colors = buildColorsString(p2Id);
     if (p1Colors) params.p1Colors = p1Colors;
     if (p2Colors) params.p2Colors = p2Colors;
-
     router.push({ pathname: '/tracker' as any, params });
   };
 
-  const toggleRound = (roundId: number) => {
+  const toggleRound = (roundId: string) => {
     setCollapsedRounds((prev) => {
       const next = new Set(prev);
       if (next.has(roundId)) next.delete(roundId);
       else next.add(roundId);
       return next;
     });
+  };
+
+  const handleUpdateMatch = async (matchId: string, score1: number, score2: number) => {
+    await updateScoreMutation({ matchId: matchId as any, score1, score2 });
   };
 
   return (
@@ -226,11 +278,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
         }}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={colors.primary}
-          />
+          <RefreshControl refreshing={false} onRefresh={() => {}} tintColor={colors.primary} />
         }
       >
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
@@ -249,7 +297,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
             hitSlop={12}
             style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1, paddingTop: 4, paddingLeft: spacing['3'] })}
           >
-            <ThemedText style={{ fontSize: 22, color: colors.textMuted, lineHeight: 26 }}>⋯</ThemedText>
+            <Ionicons name="ellipsis-horizontal" size={22} color={colors.textMuted} />
           </Pressable>
         </View>
 
@@ -316,6 +364,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
               {draftRounds.map((round) => {
                 const isCollapsed = collapsedRounds.has(round.id);
                 const isLastCompleted = round.id === lastCompletedRound?.id;
+                const roundMatches = matchesByRound.get(round.id) ?? [];
                 return (
                   <View key={round.id} style={{ gap: spacing['3'] }}>
                     <Pressable
@@ -324,9 +373,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
                     >
                       <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <ThemedText
-                          style={{ fontSize: 11, fontWeight: '600', color: colors.textMuted }}
-                        >
+                        <ThemedText style={{ fontSize: 11, fontWeight: '600', color: colors.textMuted }}>
                           ROUND {round.round_number}
                         </ThemedText>
                         <ThemedText style={{ fontSize: 9, color: colors.borderStrong }}>
@@ -337,7 +384,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
                     </Pressable>
                     {!isCollapsed && (
                       <View style={{ gap: spacing['3'] }}>
-                        {(matches[round.id] ?? []).map((match) => {
+                        {roundMatches.map((match) => {
                           if (match.player_1_id === match.player_2_id) {
                             return (
                               <ByeCard
@@ -358,7 +405,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
                               player2AvatarUrl={playerMap.get(match.player_2_id)?.profile_customization?.avatar_url}
                               player2CropX={playerMap.get(match.player_2_id)?.profile_customization?.crop_x}
                               player2CropY={playerMap.get(match.player_2_id)?.profile_customization?.crop_y}
-                              onSave={updateMatch}
+                              onSave={handleUpdateMatch}
                               readonly={round.id !== lastRound?.id || roundConcluded}
                               onTrackerPress={() => handleTrackerPress(match.id, match.player_1_id, match.player_2_id)}
                             />
@@ -401,12 +448,9 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
           onPress={() => setEditModalVisible(false)}
         >
           <Pressable onPress={() => {}} style={{ backgroundColor: colors.surface, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
-            {/* Modal header */}
             <View style={{ paddingHorizontal: spacing['5'], paddingTop: spacing['5'], paddingBottom: spacing['4'], borderBottomWidth: 1, borderBottomColor: colors.border }}>
               <ThemedText style={{ fontSize: 16, fontWeight: '600' }}>Edit Draft</ThemedText>
             </View>
-
-            {/* Name field */}
             <View style={{ paddingHorizontal: spacing['5'], paddingTop: spacing['4'], gap: spacing['2'] }}>
               <ThemedText variant="label">NAME</ThemedText>
               <TextInput
@@ -429,29 +473,12 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
                 selectionColor={colors.primary}
               />
             </View>
-
-            {/* Save button */}
             <View style={{ paddingHorizontal: spacing['5'], paddingTop: spacing['3'], paddingBottom: spacing['4'] }}>
-              <ThemedPressable
-                label="Save"
-                variant="primary"
-                onPress={handleSaveName}
-                loading={savingName}
-                disabled={!editName.trim()}
-              />
+              <ThemedPressable label="Save" variant="primary" onPress={handleSaveName} loading={savingName} disabled={!editName.trim()} />
             </View>
-
-            {/* Divider */}
             <View style={{ height: 1, backgroundColor: colors.border, marginHorizontal: spacing['5'] }} />
-
-            {/* Delete button */}
             <View style={{ paddingHorizontal: spacing['5'], paddingTop: spacing['4'], paddingBottom: spacing['5'] }}>
-              <ThemedPressable
-                label="Delete Draft"
-                variant="danger"
-                onPress={handleDeleteDraft}
-                loading={deletingDraft}
-              />
+              <ThemedPressable label="Delete Draft" variant="danger" onPress={handleDeleteDraft} loading={deletingDraft} />
             </View>
           </Pressable>
         </Pressable>

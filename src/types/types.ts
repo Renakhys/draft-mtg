@@ -1,52 +1,52 @@
 export interface ProfileCustomization {
   avatar_url?: string;
-  crop_x?: number;   // 0-100, position within cover-scaled overflow
-  crop_y?: number;   // 0-100
-  crop_scale?: number; // additional zoom multiplier on top of cover-fit (>=1)
-  img_w?: number;    // natural image width (px) — needed to compute overflow in Avatar
-  img_h?: number;    // natural image height (px)
+  crop_x?: number;
+  crop_y?: number;
+  crop_scale?: number;
+  img_w?: number;
+  img_h?: number;
 }
 
 export interface Player {
-  id: number;
+  id: string;
   name: string;
   profile_customization?: ProfileCustomization | null;
 }
 
 export interface Draft {
-  id: number;
+  id: string;
   name: string;
-  created_at: Date;
-  player_ids: number[];
+  created_at: number; // ms timestamp (_creationTime from Convex)
+  player_ids: string[];
   completed: boolean;
 }
 
 export interface Round {
-  id: number;
-  draft_id: number;
+  id: string;
+  draft_id: string;
   round_number: number;
   completed: boolean;
 }
 
 export interface Match {
-  id: number;
-  round_id: number;
-  player_1_id: number;
-  player_2_id: number;
+  id: string;
+  round_id: string;
+  player_1_id: string;
+  player_2_id: string;
   score_1: number;
   score_2: number;
 }
 
 export interface DraftRound {
-  id: number;
+  id: string;
   round: Round;
   matches: Match[];
-};
+}
 
 export interface DraftPlayerStats {
-  id: number;
-  draft_id: number;
-  player_id: number;
+  id: string;
+  draft_id: string;
+  player_id: string;
   rank: number;
   points: number;
   match_wins: number;
@@ -56,8 +56,7 @@ export interface DraftPlayerStats {
   games_played: number;
   games_won: number;
   games_lost: number;
-  faced_opponents: number[];
-
+  faced_opponents: string[];
   match_win_percentage: number;
   game_win_percentage: number;
   opponent_match_win_percentage: number;
@@ -65,13 +64,13 @@ export interface DraftPlayerStats {
 }
 
 export interface DraftDeck {
-  id: number;
-  player_id: number;
-  draft_id: number;
+  id: string;
+  player_id: string;
+  draft_id: string;
   is_red: boolean;
   is_blue: boolean;
   is_green: boolean;
   is_white: boolean;
   is_black: boolean;
   is_colorless: boolean;
-};
+}

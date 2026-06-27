@@ -1,7 +1,7 @@
 import type { DraftPlayerStats, Match } from '../types/types';
 
 export interface StandingsRow {
-  playerId: number;
+  playerId: string;
   rank: number;
   points: number;
   matchWins: number;
@@ -16,7 +16,7 @@ export interface StandingsRow {
   ogwp: number;
 }
 
-export type Pairing = readonly [number, number];
+export type Pairing = readonly [string, string];
 
 const FLOOR = 0.33;
 
@@ -31,7 +31,7 @@ function sortAndRank(rows: Omit<StandingsRow, 'rank'>[]): StandingsRow[] {
     .map((r, i) => ({ ...r, rank: i + 1 }));
 }
 
-function zeroRow(playerId: number): Omit<StandingsRow, 'rank'> {
+function zeroRow(playerId: string): Omit<StandingsRow, 'rank'> {
   return {
     playerId,
     points: 0,
@@ -47,7 +47,7 @@ function zeroRow(playerId: number): Omit<StandingsRow, 'rank'> {
  */
 export function standingsFromStats(
   stats: DraftPlayerStats[],
-  playerIds: number[],
+  playerIds: string[],
 ): StandingsRow[] {
   const statsMap = new Map(stats.map((s) => [s.player_id, s]));
   const rows: Omit<StandingsRow, 'rank'>[] = playerIds.map((pid) => {
@@ -76,11 +76,11 @@ export function standingsFromStats(
  * Used when DB stats are not yet available (e.g. during an active round).
  */
 export function standingsFromMatches(
-  playerIds: number[],
+  playerIds: string[],
   matches: Match[],
 ): StandingsRow[] {
-  type Rec = { w: number; l: number; d: number; gw: number; gl: number; gp: number; opponents: number[] };
-  const rec: Record<number, Rec> = {};
+  type Rec = { w: number; l: number; d: number; gw: number; gl: number; gp: number; opponents: string[] };
+  const rec: Record<string, Rec> = {};
   for (const pid of playerIds) rec[pid] = { w: 0, l: 0, d: 0, gw: 0, gl: 0, gp: 0, opponents: [] };
 
   for (const m of matches) {
@@ -102,12 +102,12 @@ export function standingsFromMatches(
     else { r1.d++; r2.d++; }
   }
 
-  const mwpOf = (pid: number): number => {
+  const mwpOf = (pid: string): number => {
     const r = rec[pid];
     const played = r.w + r.l + r.d;
     return played === 0 ? FLOOR : Math.max(FLOOR, r.w / played);
   };
-  const gwpOf = (pid: number): number => {
+  const gwpOf = (pid: string): number => {
     const r = rec[pid];
     return r.gp === 0 ? FLOOR : Math.max(FLOOR, r.gw / r.gp);
   };
@@ -151,7 +151,7 @@ export function generatePairings(
     playedMatches.filter((m) => m.player_1_id === m.player_2_id).map((m) => m.player_1_id),
   );
   const order = standings.map((s) => s.playerId);
-  const used = new Set<number>();
+  const used = new Set<string>();
   const pairings: Pairing[] = [];
 
   for (const pid of order) {
@@ -169,8 +169,7 @@ export function generatePairings(
   // Any unpaired player receives a bye (prefer players who haven't had one yet)
   const unpaired = order.filter((pid) => !used.has(pid));
   if (unpaired.length > 0) {
-    const byePlayer =
-      unpaired.find((pid) => !hadBye.has(pid)) ?? unpaired[0];
+    const byePlayer = unpaired.find((pid) => !hadBye.has(pid)) ?? unpaired[0];
     pairings.push([byePlayer, byePlayer] as const);
   }
 

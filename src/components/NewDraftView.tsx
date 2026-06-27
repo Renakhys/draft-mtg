@@ -1,8 +1,11 @@
+import { useMutation, useQuery } from 'convex/react';
+import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { api } from '../../convex/_generated/api';
 import { Avatar } from './Avatar';
 import { SectionCard } from './SectionCard';
 import { ThemedCheckbox } from './ThemedCheckbox';
@@ -11,8 +14,6 @@ import { ThemedPressable } from './ThemedPressable';
 import { ThemedText } from './ThemedText';
 import { ThemedView } from './ThemedView';
 import { useTheme } from '../hooks/useTheme';
-import { useDraftStore } from '../store/draftStore';
-import { usePlayerStore } from '../store/playerStore';
 import type { Player } from '../types/types';
 
 const MIN_PLAYERS = 6;
@@ -31,18 +32,23 @@ export function NewDraftView() {
   const surfaceT = toRgba(colors.surface, 0);
   const insets = useSafeAreaInsets();
 
-  const { players, fetchPlayers, addPlayer, isLoading: playerLoading } = usePlayerStore();
-  const { drafts, fetchDrafts, createDraft, isLoading: draftLoading } = useDraftStore();
+  const players = useQuery(api.players.list) ?? [];
+  const drafts = useQuery(api.drafts.list) ?? [];
+  const addPlayerMutation = useMutation(api.players.add);
+  const createDraftMutation = useMutation(api.drafts.create);
 
   const [draftName, setDraftName] = useState('');
-  const [participantIds, setParticipantIds] = useState<number[]>([]);
+  const [participantIds, setParticipantIds] = useState<string[]>([]);
   const [newPlayerName, setNewPlayerName] = useState('');
   const [randomize, setRandomize] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [playerLoading, setPlayerLoading] = useState(false);
+  const [draftLoading, setDraftLoading] = useState(false);
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([fetchDrafts(), fetchPlayers()]);
+    // useQuery is reactive — no explicit fetch needed
+    await new Promise((r) => setTimeout(r, 500));
     setRefreshing(false);
   };
 
@@ -56,18 +62,23 @@ export function NewDraftView() {
   const remaining = Math.max(0, MIN_PLAYERS - participantIds.length);
   const progress = Math.min(1, participantIds.length / MIN_PLAYERS);
 
-  const handleAddParticipant = (id: number) =>
+  const handleAddParticipant = (id: string) =>
     setParticipantIds((ids) => [...ids, id]);
 
-  const handleRemoveParticipant = (id: number) =>
+  const handleRemoveParticipant = (id: string) =>
     setParticipantIds((ids) => ids.filter((x) => x !== id));
 
   const handleAddPlayer = async () => {
     const name = newPlayerName.trim();
     if (!name) return;
-    const newPlayer = await addPlayer(name);
-    setNewPlayerName('');
-    setParticipantIds((ids) => [...ids, newPlayer.id]);
+    setPlayerLoading(true);
+    try {
+      const newPlayer = await addPlayerMutation({ name });
+      setNewPlayerName('');
+      if (newPlayer) setParticipantIds((ids) => [...ids, newPlayer.id]);
+    } finally {
+      setPlayerLoading(false);
+    }
   };
 
   const handleCreateDraft = async () => {
@@ -75,10 +86,15 @@ export function NewDraftView() {
     const ids = randomize
       ? [...participantIds].sort(() => Math.random() - 0.5)
       : participantIds;
-    await createDraft(draftName.trim(), ids);
-    setDraftName('');
-    setParticipantIds([]);
-    setRandomize(true);
+    setDraftLoading(true);
+    try {
+      await createDraftMutation({ name: draftName.trim(), playerIds: ids as any });
+      setDraftName('');
+      setParticipantIds([]);
+      setRandomize(true);
+    } finally {
+      setDraftLoading(false);
+    }
   };
 
   return (
@@ -199,7 +215,7 @@ export function NewDraftView() {
                         </View>
                       );
                     })()}
-                    <ThemedText style={{ flex: 1, fontSize: 14, fontWeight: '600' }}>
+                    <ThemedText style={{ flex: 1, fontSize: 14, fontWeight: '600', marginLeft: player.profile_customization?.avatar_url ? 88 - spacing['3'] : 0 }}>
                       {player.name}
                     </ThemedText>
                     <Pressable
@@ -207,7 +223,7 @@ export function NewDraftView() {
                       hitSlop={10}
                       style={({ pressed }) => ({ opacity: pressed ? 0.4 : 1, padding: 4 })}
                     >
-                      <ThemedText style={{ fontSize: 14, color: colors.textMuted }}>✕</ThemedText>
+                      <Ionicons name="close" size={16} color={colors.textMuted} />
                     </Pressable>
                   </View>
                 ))}

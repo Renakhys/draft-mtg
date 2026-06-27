@@ -1,5 +1,7 @@
+import { useMutation, useQuery } from 'convex/react';
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Dimensions, Keyboard, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Dimensions, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { LoadingOverlay } from '../../components/LoadingOverlay';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -12,6 +14,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { api } from '../../../convex/_generated/api';
 import { Avatar } from '../../components/Avatar';
 import { AvatarCropPicker } from '../../components/AvatarCropPicker';
 import { ScryfallSearch } from '../../components/ScryfallSearch';
@@ -22,8 +25,6 @@ import { ThemePicker } from '../../components/ThemePicker';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
 import { useTheme } from '../../hooks/useTheme';
-import { useDraftStore } from '../../store/draftStore';
-import { usePlayerStore } from '../../store/playerStore';
 import type { DraftPlayerStats } from '../../types/types';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -48,28 +49,65 @@ type Rec = { mw: number; ml: number; md: number; gw: number; gl: number };
 
 // ─── Helper components ────────────────────────────────────────────
 
-function StatBox({ label, value, sub }: { label: string; value: string; sub: string }) {
+function RecordBadge({ wins, losses, draws = 0 }: { wins: number; losses: number; draws?: number }) {
   const { colors, spacing, radius } = useTheme();
   return (
-    <View
-      style={{
-        flex: 1,
-        padding: spacing['3'],
-        borderRadius: radius.lg,
-        backgroundColor: colors.surfaceElevated,
-        borderWidth: 1,
-        borderColor: colors.border,
-        alignItems: 'center',
-        gap: 2,
-      }}
-    >
-      <ThemedText style={{ fontSize: 10, fontWeight: '600', color: colors.textMuted, letterSpacing: 0.3 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['1'] }}>
+      <View style={{ paddingHorizontal: spacing['2'], paddingVertical: 2, borderRadius: radius.sm, backgroundColor: colors.success + '22' }}>
+        <ThemedText style={{ fontSize: 13, fontWeight: '700', color: colors.success }}>{wins}W</ThemedText>
+      </View>
+      <View style={{ paddingHorizontal: spacing['2'], paddingVertical: 2, borderRadius: radius.sm, backgroundColor: colors.danger + '22' }}>
+        <ThemedText style={{ fontSize: 13, fontWeight: '700', color: colors.danger }}>{losses}L</ThemedText>
+      </View>
+      {draws > 0 && (
+        <View style={{ paddingHorizontal: spacing['2'], paddingVertical: 2, borderRadius: radius.sm, backgroundColor: colors.border }}>
+          <ThemedText style={{ fontSize: 13, fontWeight: '700', color: colors.textMuted }}>{draws}D</ThemedText>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function StatBox({ label, wins, losses, draws = 0 }: { label: string; wins: number; losses: number; draws?: number }) {
+  const { colors, spacing, radius } = useTheme();
+  const total = wins + losses + draws;
+  const rate = total > 0 ? wins / total : 0;
+  const pctStr = `${(rate * 100).toFixed(1)}%`;
+
+  return (
+    <View style={{
+      flex: 1,
+      padding: spacing['4'],
+      borderRadius: radius.xl,
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: spacing['2'],
+    }}>
+      <ThemedText style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted, letterSpacing: 0.6 }}>
         {label}
       </ThemedText>
-      <ThemedText style={{ fontSize: 24, fontWeight: '800', color: colors.primary }}>
-        {value}
-      </ThemedText>
-      <ThemedText style={{ fontSize: 11, color: colors.textMuted }}>{sub}</ThemedText>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 3 }}>
+        <ThemedText style={{ fontSize: 28, fontWeight: '800', color: colors.success, lineHeight: 34 }}>
+          {wins}
+        </ThemedText>
+        <ThemedText style={{ fontSize: 16, fontWeight: '600', color: colors.border }}>–</ThemedText>
+        <ThemedText style={{ fontSize: 28, fontWeight: '800', color: colors.danger, lineHeight: 34 }}>
+          {losses}
+        </ThemedText>
+        {draws > 0 && (
+          <>
+            <ThemedText style={{ fontSize: 16, fontWeight: '600', color: colors.border }}>–</ThemedText>
+            <ThemedText style={{ fontSize: 22, fontWeight: '700', color: colors.textMuted, lineHeight: 34 }}>{draws}</ThemedText>
+          </>
+        )}
+      </View>
+      <View style={{ gap: 3 }}>
+        <View style={{ height: 5, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' }}>
+          <View style={{ width: `${rate * 100}%`, height: '100%', borderRadius: 3, backgroundColor: colors.primary }} />
+        </View>
+        <ThemedText style={{ fontSize: 11, fontWeight: '600', color: colors.primary }}>{pctStr}</ThemedText>
+      </View>
     </View>
   );
 }
@@ -80,7 +118,7 @@ function WinRateRow({ label, colorDot, mw, ml, md, gw, gl }: {
   mw: number; ml: number; md: number;
   gw: number; gl: number;
 }) {
-  const { colors, spacing } = useTheme();
+  const { colors, spacing, radius } = useTheme();
   const mp = mw + ml + md;
   const gp = gw + gl;
   const mwr = mp > 0 ? mw / mp : 0;
@@ -88,32 +126,42 @@ function WinRateRow({ label, colorDot, mw, ml, md, gw, gl }: {
   const pct = (r: number) => `${(r * 100).toFixed(1)}%`;
 
   return (
-    <View style={{ gap: 4 }}>
+    <View style={{
+      padding: spacing['3'],
+      borderRadius: radius.lg,
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: spacing['2'],
+    }}>
+      {/* Header: color dot + name + W/L badges */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['2'] }}>
         {colorDot != null && (
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colorDot, flexShrink: 0 }} />
         )}
         <ThemedText style={{ flex: 1, fontSize: 13, fontWeight: '600' }}>{label}</ThemedText>
-        <ThemedText style={{ fontSize: 11, color: colors.textMuted }}>
-          {mw}-{ml}{md > 0 ? `-${md}` : ''}
-        </ThemedText>
-        <ThemedText style={{ fontSize: 13, fontWeight: '700', width: 50, textAlign: 'right' }}>
-          {pct(mwr)}
-        </ThemedText>
+        <RecordBadge wins={mw} losses={ml} draws={md} />
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['2'] }}>
-        {colorDot != null && <View style={{ width: 10, flexShrink: 0 }} />}
-        <View style={{ flex: 1, gap: 2 }}>
-          <View style={{ height: 5, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' }}>
+      {/* Match bar */}
+      <View style={{ gap: 3 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['2'] }}>
+          <ThemedText style={{ fontSize: 9, fontWeight: '600', color: colors.textMuted, width: 36 }}>MATCH</ThemedText>
+          <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' }}>
             <View style={{ width: `${mwr * 100}%`, height: '100%', borderRadius: 3, backgroundColor: colors.primary }} />
           </View>
-          <View style={{ height: 3, borderRadius: 2, backgroundColor: colors.border, overflow: 'hidden' }}>
-            <View style={{ width: `${gwr * 100}%`, height: '100%', borderRadius: 2, backgroundColor: colors.primary + '88' }} />
-          </View>
+          <ThemedText style={{ fontSize: 11, fontWeight: '700', color: colors.primary, width: 44, textAlign: 'right' }}>
+            {pct(mwr)}
+          </ThemedText>
         </View>
-        <ThemedText style={{ fontSize: 10, color: colors.textMuted, width: 50, textAlign: 'right' }}>
-          G {pct(gwr)}
-        </ThemedText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['2'] }}>
+          <ThemedText style={{ fontSize: 9, fontWeight: '600', color: colors.textMuted, width: 36 }}>GAME</ThemedText>
+          <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.border, overflow: 'hidden' }}>
+            <View style={{ width: `${gwr * 100}%`, height: '100%', borderRadius: 2, backgroundColor: colors.primary + 'AA' }} />
+          </View>
+          <ThemedText style={{ fontSize: 10, color: colors.textMuted, width: 44, textAlign: 'right' }}>
+            {gw}–{gl}
+          </ThemedText>
+        </View>
       </View>
     </View>
   );
@@ -126,15 +174,28 @@ export default function StatsScreen() {
   const insets = useSafeAreaInsets();
   const [themePickerOpen, setThemePickerOpen] = useState(false);
 
-  const {
-    drafts, playerStats, decks, rounds, matches,
-    fetchDrafts, fetchCompletedDraftStats, fetchCompletedDraftMatches,
-  } = useDraftStore();
-  const { players, fetchPlayers, updatePlayerName, updatePlayerProfile } = usePlayerStore();
+  const rawCompletedData = useQuery(api.drafts.completedWithData);
+  const rawPlayers = useQuery(api.players.list);
+  const completedData = rawCompletedData ?? [];
+  const players = rawPlayers ?? [];
+  const updateNameMutation = useMutation(api.players.updateName);
+  const updateProfileMutation = useMutation(api.players.updateProfile);
 
-  const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [ready, setReady] = useState(false);
+  const drafts = completedData.map((d) => d.draft);
+  const playerStatsByDraft = Object.fromEntries(completedData.map((d) => [d.draft.id, d.stats]));
+  const decksByDraft = Object.fromEntries(completedData.map((d) => [d.draft.id, d.decks]));
+  const roundsByDraft = Object.fromEntries(completedData.map((d) => [d.draft.id, d.rounds]));
+  const matchesByRound = new Map<string, typeof completedData[0]['matches']>();
+  for (const d of completedData) {
+    for (const m of d.matches) {
+      const arr = matchesByRound.get(m.round_id) ?? [];
+      arr.push(m);
+      matchesByRound.set(m.round_id, arr);
+    }
+  }
+
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+  const ready = rawCompletedData !== undefined && rawPlayers !== undefined;
   const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [cropMode, setCropMode] = useState(false);
   const [nameInput, setNameInput] = useState('');
@@ -216,58 +277,50 @@ export default function StatsScreen() {
     opacity: interpolate(sheetY.value, [SNAP_EXPANDED, SNAP_CLOSED], [0.6, 0], Extrapolation.CLAMP),
   }));
 
-  const load = async () => {
-    await fetchDrafts();
-    await Promise.all([fetchCompletedDraftStats(), fetchCompletedDraftMatches(), fetchPlayers()]);
-  };
-
-  useEffect(() => { load().then(() => setReady(true)); }, []);
-
   useEffect(() => {
     if (selectedPlayerId == null && players.length > 0) setSelectedPlayerId(players[0].id);
   }, [players.length, selectedPlayerId]);
 
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  };
-
   const saveName = async () => {
     if (selectedPlayerId == null || !nameInput.trim()) return;
     setNameSaving(true);
-    try { await updatePlayerName(selectedPlayerId, nameInput); } finally { setNameSaving(false); }
+    try { await updateNameMutation({ id: selectedPlayerId as any, name: nameInput }); } finally { setNameSaving(false); }
   };
 
   const handleSelectImage = async (url: string) => {
     if (selectedPlayerId == null) return;
     const player = players.find((p) => p.id === selectedPlayerId);
-    await updatePlayerProfile(selectedPlayerId, { ...player?.profile_customization, avatar_url: url });
-    // modal stays open — user can immediately frame the image
+    await updateProfileMutation({
+      id: selectedPlayerId as any,
+      profile_customization: { ...player?.profile_customization, avatar_url: url },
+    });
   };
 
   const handleCropConfirm = async (cropX: number, cropY: number, cropScale: number, imgW: number, imgH: number) => {
     if (selectedPlayerId == null) return;
     const player = players.find((p) => p.id === selectedPlayerId);
-    await updatePlayerProfile(selectedPlayerId, {
-      ...player?.profile_customization,
-      crop_x: cropX,
-      crop_y: cropY,
-      crop_scale: cropScale,
-      img_w: imgW,
-      img_h: imgH,
+    await updateProfileMutation({
+      id: selectedPlayerId as any,
+      profile_customization: {
+        ...player?.profile_customization,
+        crop_x: cropX,
+        crop_y: cropY,
+        crop_scale: cropScale,
+        img_w: imgW,
+        img_h: imgH,
+      },
     });
     setCropMode(false);
   };
 
-  const completedDrafts = drafts.filter((d) => d.completed);
+  const completedDrafts = drafts;
   const playerMap = new Map(players.map((p) => [p.id, p]));
 
   // ── Aggregations for selected player ─────────────────────────
 
   const playerDraftStats = selectedPlayerId == null ? [] :
     completedDrafts
-      .map((d) => (playerStats[d.id] ?? []).find((s) => s.player_id === selectedPlayerId))
+      .map((d) => (playerStatsByDraft[d.id] ?? []).find((s) => s.player_id === selectedPlayerId))
       .filter(Boolean) as DraftPlayerStats[];
 
   const totalMW = playerDraftStats.reduce((s, x) => s + x.match_wins, 0);
@@ -285,8 +338,8 @@ export default function StatsScreen() {
 
   const playerMatches = selectedPlayerId == null ? [] :
     completedDrafts.flatMap((draft) =>
-      (rounds[draft.id] ?? []).flatMap((round) =>
-        (matches[round.id] ?? [])
+      (roundsByDraft[draft.id] ?? []).flatMap((round) =>
+        (matchesByRound.get(round.id) ?? [])
           .filter((m) => m.player_1_id === selectedPlayerId || m.player_2_id === selectedPlayerId)
           .map((m) => {
             const isP1 = m.player_1_id === selectedPlayerId;
@@ -302,7 +355,7 @@ export default function StatsScreen() {
       )
     );
 
-  const vsOpps: Record<number, Rec> = {};
+  const vsOpps: Record<string, Rec> = {};
   for (const m of playerMatches) {
     const r = (vsOpps[m.opponentId] ??= { mw: 0, ml: 0, md: 0, gw: 0, gl: 0 });
     if (m.mWon) r.mw++; else if (m.mLost) r.ml++; else r.md++;
@@ -312,8 +365,8 @@ export default function StatsScreen() {
   const ownColorStats: Partial<Record<DeckColorField, Rec>> = {};
   if (selectedPlayerId != null) {
     for (const draft of completedDrafts) {
-      const stat = (playerStats[draft.id] ?? []).find((s) => s.player_id === selectedPlayerId);
-      const deck = (decks[draft.id] ?? []).find((d) => d.player_id === selectedPlayerId);
+      const stat = (playerStatsByDraft[draft.id] ?? []).find((s) => s.player_id === selectedPlayerId);
+      const deck = (decksByDraft[draft.id] ?? []).find((d) => d.player_id === selectedPlayerId);
       if (!stat || !deck) continue;
       for (const { field } of MTG_COLORS) {
         if (!deck[field]) continue;
@@ -326,7 +379,7 @@ export default function StatsScreen() {
 
   const oppColorStats: Partial<Record<DeckColorField, Rec>> = {};
   for (const m of playerMatches) {
-    const oppDeck = (decks[m.draftId] ?? []).find((d) => d.player_id === m.opponentId);
+    const oppDeck = (decksByDraft[m.draftId] ?? []).find((d) => d.player_id === m.opponentId);
     if (!oppDeck) continue;
     for (const { field } of MTG_COLORS) {
       if (!oppDeck[field]) continue;
@@ -351,9 +404,6 @@ export default function StatsScreen() {
           gap: spacing['5'],
         }}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />
-        }
       >
         {/* Header */}
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
@@ -374,7 +424,7 @@ export default function StatsScreen() {
               paddingLeft: spacing['3'],
             })}
           >
-            <ThemedText style={{ fontSize: 20, color: colors.textMuted, lineHeight: 26 }}>◑</ThemedText>
+            <Ionicons name="contrast" size={22} color={colors.textMuted} />
           </Pressable>
         </View>
 
@@ -382,6 +432,7 @@ export default function StatsScreen() {
         {players.length > 0 && (
           <ScrollView
             horizontal
+            nestedScrollEnabled
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ gap: spacing['2'], paddingRight: spacing['2'] }}
           >
@@ -427,7 +478,16 @@ export default function StatsScreen() {
 
         {/* Player hero */}
         {selectedPlayer != null && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['4'] }}>
+          <View style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: spacing['4'],
+            padding: spacing['4'],
+            borderRadius: radius.xl,
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.border,
+          }}>
             <Pressable onPress={() => setShowAvatarModal(true)} style={{ position: 'relative' }}>
               <Avatar
                 name={selectedPlayer.name}
@@ -437,33 +497,27 @@ export default function StatsScreen() {
                 cropScale={selectedPlayer.profile_customization?.crop_scale}
                 imgW={selectedPlayer.profile_customization?.img_w}
                 imgH={selectedPlayer.profile_customization?.img_h}
-                size={64}
+                size={56}
               />
-              <View
-                style={{
-                  position: 'absolute',
-                  bottom: -2,
-                  right: -2,
-                  width: 22,
-                  height: 22,
-                  borderRadius: 11,
-                  backgroundColor: colors.surface,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <ThemedText style={{ fontSize: 11, color: colors.textMuted, lineHeight: 13 }}>✎</ThemedText>
+              <View style={{
+                position: 'absolute', bottom: -2, right: -2,
+                width: 20, height: 20, borderRadius: 10,
+                backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+                alignItems: 'center', justifyContent: 'center',
+              }}>
+                <Ionicons name="pencil" size={11} color={colors.textMuted} />
               </View>
             </Pressable>
-            <View style={{ flex: 1, gap: 2 }}>
-              <ThemedText style={{ fontSize: 20, fontWeight: '700' }}>{selectedPlayer.name}</ThemedText>
-              <ThemedText variant="caption">
-                {playerDraftStats.length === 0
-                  ? 'No completed drafts'
-                  : `${playerDraftStats.length} completed draft${playerDraftStats.length === 1 ? '' : 's'}`}
-              </ThemedText>
+            <View style={{ flex: 1, gap: spacing['2'] }}>
+              <View>
+                <ThemedText style={{ fontSize: 18, fontWeight: '700' }}>{selectedPlayer.name}</ThemedText>
+                <ThemedText style={{ fontSize: 12, color: colors.textMuted }}>
+                  {playerDraftStats.length === 0
+                    ? 'No completed drafts'
+                    : `${playerDraftStats.length} draft${playerDraftStats.length === 1 ? '' : 's'} played`}
+                </ThemedText>
+              </View>
+              {hasData && <RecordBadge wins={totalMW} losses={totalML} draws={totalMD} />}
             </View>
           </View>
         )}
@@ -479,54 +533,50 @@ export default function StatsScreen() {
             {/* SUMMARY */}
             <SectionCard title="SUMMARY" badge={`${playerDraftStats.length} draft${playerDraftStats.length === 1 ? '' : 's'}`}>
               <View style={{ flexDirection: 'row', gap: spacing['3'] }}>
-                <StatBox
-                  label="MATCH WIN RATE"
-                  value={pct(totalMP > 0 ? totalMW / totalMP : 0)}
-                  sub={`${totalMW}-${totalML}${totalMD > 0 ? `-${totalMD}` : ''}`}
-                />
-                <StatBox
-                  label="GAME WIN RATE"
-                  value={pct(totalGP > 0 ? totalGW / totalGP : 0)}
-                  sub={`${totalGW}-${totalGL}`}
-                />
+                <StatBox label="MATCHES" wins={totalMW} losses={totalML} draws={totalMD} />
+                <StatBox label="GAMES" wins={totalGW} losses={totalGL} />
               </View>
             </SectionCard>
 
             {/* STANDINGS */}
-            <SectionCard title="STANDINGS">
+            <SectionCard title="PLACEMENTS">
               <View style={{ gap: spacing['2'] }}>
-                {rankEntries.map(([rank, count]) => (
-                  <View key={rank} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['2'] }}>
-                    <ThemedText
-                      style={{
-                        width: 28, fontSize: 12, fontWeight: '700', textAlign: 'center',
-                        color: rank === '1' ? colors.accent : colors.textMuted,
-                      }}
-                    >
-                      {rank}°
-                    </ThemedText>
-                    <View style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: colors.border, overflow: 'hidden' }}>
-                      <View
-                        style={{
-                          width: `${(count / maxRankCount) * 100}%`,
-                          height: '100%',
-                          borderRadius: 5,
-                          backgroundColor: rank === '1' ? colors.accent : colors.primary,
-                        }}
-                      />
+                {rankEntries.map(([rank, count]) => {
+                  const isFirst = rank === '1';
+                  const barColor = isFirst ? colors.accent : rank === '2' ? colors.primary : colors.textMuted;
+                  const medal = rank === '1' ? '🥇' : rank === '2' ? '🥈' : rank === '3' ? '🥉' : null;
+                  return (
+                    <View key={rank} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['2'] }}>
+                      <View style={{ width: 32, alignItems: 'center' }}>
+                        {medal
+                          ? <ThemedText style={{ fontSize: 16 }}>{medal}</ThemedText>
+                          : <ThemedText style={{ fontSize: 12, fontWeight: '700', color: colors.textMuted }}>{rank}°</ThemedText>
+                        }
+                      </View>
+                      <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.border, overflow: 'hidden' }}>
+                        <View style={{ width: `${(count / maxRankCount) * 100}%`, height: '100%', borderRadius: 4, backgroundColor: barColor }} />
+                      </View>
+                      <View style={{ width: 36, alignItems: 'flex-end' }}>
+                        <View style={{
+                          paddingHorizontal: spacing['2'], paddingVertical: 2,
+                          borderRadius: radius.sm,
+                          backgroundColor: isFirst ? colors.accent + '22' : colors.surfaceElevated,
+                        }}>
+                          <ThemedText style={{ fontSize: 12, fontWeight: '700', color: isFirst ? colors.accent : colors.textMuted }}>
+                            {count}×
+                          </ThemedText>
+                        </View>
+                      </View>
                     </View>
-                    <ThemedText style={{ width: 36, fontSize: 12, color: colors.textMuted, textAlign: 'right' }}>
-                      {count}×
-                    </ThemedText>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
             </SectionCard>
 
             {/* HEAD TO HEAD */}
             {Object.keys(vsOpps).length > 0 && (
               <SectionCard title="HEAD TO HEAD">
-                <View style={{ gap: spacing['3'] }}>
+                <View style={{ gap: spacing['2'] }}>
                   {Object.entries(vsOpps)
                     .sort(([, a], [, b]) => {
                       const mpA = a.mw + a.ml + a.md;
@@ -534,9 +584,9 @@ export default function StatsScreen() {
                       return (mpB > 0 ? b.mw / mpB : 0) - (mpA > 0 ? a.mw / mpA : 0);
                     })
                     .map(([oppIdStr, rec]) => {
-                      const opp = playerMap.get(+oppIdStr);
+                      const opp = playerMap.get(oppIdStr);
                       return (
-                        <View key={oppIdStr} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing['3'] }}>
+                        <View key={oppIdStr} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['2'] }}>
                           <Avatar
                             name={opp?.name ?? '?'}
                             avatarUrl={opp?.profile_customization?.avatar_url}
@@ -545,7 +595,7 @@ export default function StatsScreen() {
                             cropScale={opp?.profile_customization?.crop_scale}
                             imgW={opp?.profile_customization?.img_w}
                             imgH={opp?.profile_customization?.img_h}
-                            size={32}
+                            size={30}
                           />
                           <View style={{ flex: 1 }}>
                             <WinRateRow
@@ -662,7 +712,7 @@ export default function StatsScreen() {
                       alignItems: 'center', justifyContent: 'center',
                     })}
                   >
-                    <ThemedText style={{ fontSize: 18, lineHeight: 22, color: colors.textMuted }}>×</ThemedText>
+                    <Ionicons name="close" size={18} color={colors.textMuted} />
                   </Pressable>
                 </View>
               </View>

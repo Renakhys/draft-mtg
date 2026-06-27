@@ -107,7 +107,7 @@ export function StandingsRow({
           flexDirection: 'row',
           alignItems: 'center',
           paddingVertical: 5,
-          paddingLeft: 18 + spacing['2'],
+          paddingLeft: avatarUrl ? 18 + 88 + spacing['2'] : 18 + spacing['2'],
           paddingRight: spacing['2'],
         }}
       >

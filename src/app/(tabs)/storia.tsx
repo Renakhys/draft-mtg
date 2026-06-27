@@ -1,42 +1,24 @@
-import { useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { useQuery } from 'convex/react';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { api } from '../../../convex/_generated/api';
 import { HistoryDraftCard } from '../../components/HistoryDraftCard';
 import { LoadingOverlay } from '../../components/LoadingOverlay';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
 import { useTheme } from '../../hooks/useTheme';
-import { useDraftStore } from '../../store/draftStore';
-import { usePlayerStore } from '../../store/playerStore';
 
 const H_PAD = 6 as const;
 
 export default function HistoryScreen() {
-  const { spacing, colors } = useTheme();
+  const { spacing } = useTheme();
   const insets = useSafeAreaInsets();
 
-  const { drafts, playerStats, decks, fetchDrafts, fetchCompletedDraftStats } = useDraftStore();
-  const { players, fetchPlayers } = usePlayerStore();
+  const completedData = useQuery(api.drafts.completedWithData);
+  const players = useQuery(api.players.list) ?? [];
+  const ready = completedData !== undefined;
 
-  const [refreshing, setRefreshing] = useState(false);
-  const [ready, setReady] = useState(false);
-
-  const load = async () => {
-    await fetchDrafts();
-    await fetchCompletedDraftStats();
-  };
-
-  useEffect(() => {
-    Promise.all([load(), fetchPlayers()]).then(() => setReady(true));
-  }, []);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  };
-
-  const completedDrafts = drafts.filter((d) => d.completed);
+  const completedDrafts = completedData ?? [];
 
   return (
     <ThemedView style={{ flex: 1 }}>
@@ -48,13 +30,6 @@ export default function HistoryScreen() {
           gap: spacing['5'],
         }}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={colors.primary}
-          />
-        }
       >
         <View style={{ gap: spacing['1'] }}>
           <ThemedText variant="title">History</ThemedText>
@@ -65,14 +40,14 @@ export default function HistoryScreen() {
           </ThemedText>
         </View>
 
-        {completedDrafts.length === 0 ? null : (
+        {completedDrafts.length > 0 && (
           <View style={{ gap: spacing['3'] }}>
-            {completedDrafts.map((draft) => (
+            {completedDrafts.map(({ draft, stats, decks }) => (
               <HistoryDraftCard
                 key={draft.id}
                 draft={draft}
-                stats={playerStats[draft.id] ?? []}
-                decks={decks[draft.id] ?? []}
+                stats={stats}
+                decks={decks}
                 players={players}
               />
             ))}

@@ -17,7 +17,7 @@ interface Props {
   player2AvatarUrl?: string | null;
   player2CropX?: number | null;
   player2CropY?: number | null;
-  onSave: (matchId: number, score1: number, score2: number) => Promise<void>;
+  onSave: (matchId: string, score1: number, score2: number) => Promise<void>;
   onTrackerPress?: () => void;
   readonly?: boolean;
 }
