@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Avatar } from './Avatar';
@@ -70,7 +71,7 @@ export function HistoryDraftCard({ draft, stats, decks, players }: Props) {
             {draft.player_ids.length} player{draft.player_ids.length === 1 ? '' : 's'}
           </ThemedText>
         </View>
-        <ThemedText style={{ fontSize: 10, color: colors.borderStrong }}>{expanded ? '▼' : '▶'}</ThemedText>
+        <Ionicons name={expanded ? 'chevron-down' : 'chevron-forward'} size={14} color={colors.borderStrong} />
       </Pressable>
 
       {/* Winner preview — always visible */}
@@ -88,6 +89,7 @@ export function HistoryDraftCard({ draft, stats, decks, players }: Props) {
               gap: spacing['2'],
             }}
           >
+            <Ionicons name="trophy" size={14} color={colors.accent} />
             <Avatar
               name={name}
               avatarUrl={playerMap.get(winner.player_id)?.profile_customization?.avatar_url}
@@ -98,7 +100,7 @@ export function HistoryDraftCard({ draft, stats, decks, players }: Props) {
               imgH={playerMap.get(winner.player_id)?.profile_customization?.img_h}
               size={24}
             />
-            <ThemedText style={{ fontSize: 13, fontWeight: '600', color: colors.accent }}>{name}</ThemedText>
+            <ThemedText style={{ fontSize: 13, fontWeight: '700', color: colors.accent }}>{name}</ThemedText>
             {deck && (
               <View style={{ flexDirection: 'row', gap: 3 }}>
                 {MTG_COLORS.filter(({ field }) => deck[field]).map(({ field, bg }) => (

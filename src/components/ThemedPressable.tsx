@@ -1,15 +1,18 @@
 import { Pressable, ActivityIndicator, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import type { ReactNode } from 'react';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../hooks/useTheme';
 import { ThemedText } from './ThemedText';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
-type Props = Omit<PressableProps, 'style'> & {
+type Props = Omit<PressableProps, 'style' | 'children'> & {
   variant?: Variant;
   label?: string;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
+  children?: ReactNode;
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -43,7 +46,7 @@ export function ThemedPressable({
       case 'danger':
         return { backgroundColor: colors.danger };
       default:
-        return { backgroundColor: colors.primary };
+        return { backgroundColor: 'transparent', overflow: 'hidden' };
     }
   })();
 
@@ -81,10 +84,18 @@ export function ThemedPressable({
       }}
       {...props}
     >
+      {variant === 'primary' && (
+        <LinearGradient
+          colors={[colors.primaryHover, colors.primary]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={{ position: 'absolute', inset: 0 } as any}
+        />
+      )}
       {loading ? (
         <ActivityIndicator color={textColor} />
       ) : label != null ? (
-        <ThemedText style={{ color: textColor, fontWeight: '600', fontSize: 15 }}>
+        <ThemedText style={{ color: textColor, fontWeight: '700', fontSize: 15, letterSpacing: 0.2 }}>
           {label}
         </ThemedText>
       ) : (

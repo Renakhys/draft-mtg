@@ -201,22 +201,27 @@ export function MatchCard({ match, player1Name, player2Name, player1AvatarUrl, p
           <Pressable
             onPress={onTrackerPress}
             disabled={!onTrackerPress}
-            hitSlop={8}
+            hitSlop={10}
             style={({ pressed }) => ({
-              borderWidth: 1,
-              borderColor: colors.accent + (onTrackerPress ? '99' : '55'),
-              backgroundColor: pressed ? colors.accent + '30' : colors.surface,
-              paddingHorizontal: onTrackerPress ? 7 : 5,
-              paddingVertical: onTrackerPress ? 4 : 3,
-              borderRadius: 4,
+              borderWidth: 1.5,
+              borderColor: colors.accent + (onTrackerPress ? 'BB' : '55'),
+              backgroundColor: pressed ? colors.accent + '35' : colors.surface + 'EE',
+              paddingHorizontal: 8,
+              paddingVertical: 5,
+              borderRadius: 8,
+              shadowColor: colors.accent,
+              shadowOpacity: onTrackerPress ? 0.35 : 0,
+              shadowRadius: 6,
+              shadowOffset: { width: 0, height: 0 },
+              elevation: onTrackerPress ? 3 : 0,
             })}
           >
             <ThemedText style={{
-              fontSize: 9,
+              fontSize: 10,
               fontWeight: '900',
               fontStyle: 'italic',
               color: colors.accent,
-              letterSpacing: 0.5,
+              letterSpacing: 1,
             }}>
               VS
             </ThemedText>

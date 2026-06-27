@@ -19,16 +19,20 @@ export function SectionCard({ title, badge, children }: Props) {
         borderRadius: radius.xl,
         borderWidth: 1,
         borderColor: colors.border,
+        overflow: 'hidden',
         ...shadow.sm,
       }}
     >
+      {/* Top accent line */}
+      <View style={{ height: 2, backgroundColor: colors.primary + 'AA' }} />
+
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
           paddingHorizontal: spacing['4'],
-          paddingTop: spacing['4'],
+          paddingTop: spacing['3'],
           paddingBottom: spacing['3'],
         }}
       >

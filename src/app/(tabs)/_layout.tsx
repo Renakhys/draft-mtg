@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import {
   Dimensions,
   type NativeScrollEvent,
@@ -125,10 +126,14 @@ export default function CarouselLayout() {
               onPress={() => navigateTo(idx)}
               style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}
             >
-              <SymbolView name={icon as any} size={22} tintColor={tint} />
-              <ThemedText
-                style={{ fontSize: 10, fontWeight: active ? '600' : '400', color: tint }}
-              >
+              {/* Active indicator — bar at top of tab */}
+              <View style={{
+                position: 'absolute', top: 0, left: '18%', right: '18%',
+                height: 2.5, borderBottomLeftRadius: 2, borderBottomRightRadius: 2,
+                backgroundColor: active ? colors.primary : 'transparent',
+              }} />
+              <SymbolView name={icon as any} size={active ? 23 : 21} tintColor={tint} />
+              <ThemedText style={{ fontSize: 10, fontWeight: active ? '700' : '400', color: tint }}>
                 {title}
               </ThemedText>
             </Pressable>
@@ -140,7 +145,7 @@ export default function CarouselLayout() {
           onPress={() => router.push('/tracker' as any)}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}
         >
-          <SymbolView name="heart.fill" size={22} tintColor={colors.textMuted} />
+          <SymbolView name="heart.fill" size={21} tintColor={colors.textMuted} />
           <ThemedText style={{ fontSize: 10, color: colors.textMuted }}>Tracker</ThemedText>
         </Pressable>
       </View>
