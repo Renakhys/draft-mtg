@@ -18,6 +18,7 @@ import { ScryfallSearch } from '../../components/ScryfallSearch';
 import { type DeckColorField, MTG_COLORS } from '../../components/DeckColorPicker';
 import { SectionCard } from '../../components/SectionCard';
 import { ThemedPressable } from '../../components/ThemedPressable';
+import { ThemePicker } from '../../components/ThemePicker';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
 import { useTheme } from '../../hooks/useTheme';
@@ -35,12 +36,12 @@ const SNAP_CLOSED = SHEET_HEIGHT;
 const H_PAD = 6 as const;
 
 const COLOR_LABELS: Record<DeckColorField, string> = {
-  is_white: 'Bianco',
-  is_blue: 'Blu',
-  is_black: 'Nero',
-  is_red: 'Rosso',
-  is_green: 'Verde',
-  is_colorless: 'Incolore',
+  is_white: 'White',
+  is_blue: 'Blue',
+  is_black: 'Black',
+  is_red: 'Red',
+  is_green: 'Green',
+  is_colorless: 'Colorless',
 };
 
 type Rec = { mw: number; ml: number; md: number; gw: number; gl: number };
@@ -123,6 +124,7 @@ function WinRateRow({ label, colorDot, mw, ml, md, gw, gl }: {
 export default function StatsScreen() {
   const { spacing, colors, radius } = useTheme();
   const insets = useSafeAreaInsets();
+  const [themePickerOpen, setThemePickerOpen] = useState(false);
 
   const {
     drafts, playerStats, decks, rounds, matches,
@@ -138,7 +140,7 @@ export default function StatsScreen() {
   const [nameInput, setNameInput] = useState('');
   const [nameSaving, setNameSaving] = useState(false);
 
-  // Bottom sheet animation — stiffness/damping calibrati per movimento fluido senza bounce
+  // Bottom sheet animation — stiffness/damping tuned for smooth motion without bounce
   const SPRING = { damping: 45, stiffness: 320 } as const;
   const sheetY = useSharedValue(SNAP_CLOSED);
   const gestureStartY = useSharedValue(SNAP_CLOSED);
@@ -160,7 +162,7 @@ export default function StatsScreen() {
     }
   }, [showAvatarModal]);
 
-  // Espande il sheet a tutto schermo e chiude la tastiera quando si entra in crop mode
+  // Expand sheet to full screen and dismiss keyboard when entering crop mode
   useEffect(() => {
     if (cropMode) {
       Keyboard.dismiss();
@@ -168,7 +170,7 @@ export default function StatsScreen() {
     }
   }, [cropMode]);
 
-  // Espande il sheet quando la tastiera appare
+  // Expand sheet when keyboard appears
   useEffect(() => {
     if (!showAvatarModal) return;
     const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -241,7 +243,7 @@ export default function StatsScreen() {
     if (selectedPlayerId == null) return;
     const player = players.find((p) => p.id === selectedPlayerId);
     await updatePlayerProfile(selectedPlayerId, { ...player?.profile_customization, avatar_url: url });
-    // modal rimane aperto — l'utente può subito inquadrare l'immagine
+    // modal stays open — user can immediately frame the image
   };
 
   const handleCropConfirm = async (cropX: number, cropY: number, cropScale: number, imgW: number, imgH: number) => {
@@ -261,7 +263,7 @@ export default function StatsScreen() {
   const completedDrafts = drafts.filter((d) => d.completed);
   const playerMap = new Map(players.map((p) => [p.id, p]));
 
-  // ── Aggregations for selected player ──────────────────────────
+  // ── Aggregations for selected player ─────────────────────────
 
   const playerDraftStats = selectedPlayerId == null ? [] :
     completedDrafts
@@ -354,16 +356,29 @@ export default function StatsScreen() {
         }
       >
         {/* Header */}
-        <View style={{ gap: spacing['1'] }}>
-          <ThemedText variant="title">Statistiche</ThemedText>
-          <ThemedText variant="muted">
-            {completedDrafts.length === 0
-              ? 'Nessun draft completato'
-              : `Su ${completedDrafts.length} draft completat${completedDrafts.length === 1 ? 'o' : 'i'}`}
-          </ThemedText>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+          <View style={{ gap: spacing['1'] }}>
+            <ThemedText variant="title">Statistics</ThemedText>
+            <ThemedText variant="muted">
+              {completedDrafts.length === 0
+                ? 'No completed drafts'
+                : `${completedDrafts.length} completed draft${completedDrafts.length === 1 ? '' : 's'}`}
+            </ThemedText>
+          </View>
+          <Pressable
+            onPress={() => setThemePickerOpen(true)}
+            hitSlop={12}
+            style={({ pressed }) => ({
+              opacity: pressed ? 0.5 : 1,
+              paddingTop: 4,
+              paddingLeft: spacing['3'],
+            })}
+          >
+            <ThemedText style={{ fontSize: 20, color: colors.textMuted, lineHeight: 26 }}>◑</ThemedText>
+          </Pressable>
         </View>
 
-        {/* Player selector — chips con avatar */}
+        {/* Player selector — chips with avatar */}
         {players.length > 0 && (
           <ScrollView
             horizontal
@@ -446,8 +461,8 @@ export default function StatsScreen() {
               <ThemedText style={{ fontSize: 20, fontWeight: '700' }}>{selectedPlayer.name}</ThemedText>
               <ThemedText variant="caption">
                 {playerDraftStats.length === 0
-                  ? 'Nessun draft completato'
-                  : `${playerDraftStats.length} draft completat${playerDraftStats.length === 1 ? 'o' : 'i'}`}
+                  ? 'No completed drafts'
+                  : `${playerDraftStats.length} completed draft${playerDraftStats.length === 1 ? '' : 's'}`}
               </ThemedText>
             </View>
           </View>
@@ -455,14 +470,14 @@ export default function StatsScreen() {
 
         {selectedPlayerId != null && !hasData && (
           <ThemedText variant="muted" style={{ textAlign: 'center' }}>
-            Nessun draft completato per {selectedPlayer?.name ?? '?'}.
+            No completed drafts for {selectedPlayer?.name ?? '?'}.
           </ThemedText>
         )}
 
         {hasData && (
           <>
-            {/* RIEPILOGO */}
-            <SectionCard title="RIEPILOGO" badge={`${playerDraftStats.length} draft`}>
+            {/* SUMMARY */}
+            <SectionCard title="SUMMARY" badge={`${playerDraftStats.length} draft${playerDraftStats.length === 1 ? '' : 's'}`}>
               <View style={{ flexDirection: 'row', gap: spacing['3'] }}>
                 <StatBox
                   label="MATCH WIN RATE"
@@ -477,8 +492,8 @@ export default function StatsScreen() {
               </View>
             </SectionCard>
 
-            {/* POSIZIONI IN CLASSIFICA */}
-            <SectionCard title="POSIZIONI IN CLASSIFICA">
+            {/* STANDINGS */}
+            <SectionCard title="STANDINGS">
               <View style={{ gap: spacing['2'] }}>
                 {rankEntries.map(([rank, count]) => (
                   <View key={rank} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['2'] }}>
@@ -508,9 +523,9 @@ export default function StatsScreen() {
               </View>
             </SectionCard>
 
-            {/* SCONTRI DIRETTI */}
+            {/* HEAD TO HEAD */}
             {Object.keys(vsOpps).length > 0 && (
-              <SectionCard title="SCONTRI DIRETTI">
+              <SectionCard title="HEAD TO HEAD">
                 <View style={{ gap: spacing['3'] }}>
                   {Object.entries(vsOpps)
                     .sort(([, a], [, b]) => {
@@ -546,9 +561,9 @@ export default function StatsScreen() {
               </SectionCard>
             )}
 
-            {/* MAZZO PROPRIO — PER COLORE */}
+            {/* OWN DECK — BY COLOR */}
             {Object.keys(ownColorStats).length > 0 && (
-              <SectionCard title="MAZZO PROPRIO — PER COLORE">
+              <SectionCard title="OWN DECK — BY COLOR">
                 <View style={{ gap: spacing['3'] }}>
                   {MTG_COLORS
                     .filter(({ field }) => ownColorStats[field] != null)
@@ -568,9 +583,9 @@ export default function StatsScreen() {
               </SectionCard>
             )}
 
-            {/* MAZZO AVVERSARIO — PER COLORE */}
+            {/* OPPONENT DECK — BY COLOR */}
             {Object.keys(oppColorStats).length > 0 && (
-              <SectionCard title="MAZZO AVVERSARIO — PER COLORE">
+              <SectionCard title="OPPONENT DECK — BY COLOR">
                 <View style={{ gap: spacing['3'] }}>
                   {MTG_COLORS
                     .filter(({ field }) => oppColorStats[field] != null)
@@ -595,7 +610,7 @@ export default function StatsScreen() {
 
       <LoadingOverlay visible={!ready} />
 
-      {/* Avatar picker bottom sheet — inline absolute (Modal rompeva GestureHandler su Android) */}
+      {/* Avatar picker bottom sheet — inline absolute (Modal broke GestureHandler on Android) */}
       {showAvatarModal && (
         <>
           {/* Dimming overlay */}
@@ -620,7 +635,7 @@ export default function StatsScreen() {
               sheetAnimStyle,
             ]}
           >
-            {/* Handle + header — unica zona draggabile */}
+            {/* Handle + header — only draggable zone */}
             <GestureDetector gesture={panGesture}>
               <View collapsable={false}>
                 <View style={{ alignItems: 'center', paddingTop: spacing['3'], paddingBottom: spacing['1'] }}>
@@ -635,7 +650,7 @@ export default function StatsScreen() {
                   }}
                 >
                   <ThemedText style={{ flex: 1, fontSize: 17, fontWeight: '700' }}>
-                    Immagine profilo
+                    Profile Picture
                   </ThemedText>
                   <Pressable
                     onPress={animateClose}
@@ -653,7 +668,7 @@ export default function StatsScreen() {
               </View>
             </GestureDetector>
 
-            {/* Avatar + nome */}
+            {/* Avatar + name */}
             {selectedPlayer != null && (
               <View
                 style={{
@@ -684,7 +699,7 @@ export default function StatsScreen() {
                 </Pressable>
                 <View style={{ flex: 1, gap: 2 }}>
                   <ThemedText style={{ fontSize: 10, fontWeight: '600', color: colors.textMuted, letterSpacing: 0.4 }}>
-                    NOME
+                    NAME
                   </ThemedText>
                   <TextInput
                     style={{
@@ -708,7 +723,7 @@ export default function StatsScreen() {
               </View>
             )}
 
-            {/* Contenuto: crop picker o ricerca Scryfall */}
+            {/* Content: crop picker or Scryfall search */}
             {cropMode && selectedPlayer?.profile_customization?.avatar_url ? (
               <AvatarCropPicker
                 imageUrl={selectedPlayer.profile_customization.avatar_url}
@@ -727,6 +742,7 @@ export default function StatsScreen() {
           </Animated.View>
         </>
       )}
+      <ThemePicker visible={themePickerOpen} onClose={() => setThemePickerOpen(false)} />
     </ThemedView>
   );
 }

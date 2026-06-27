@@ -1,80 +1,150 @@
-import { Tabs, useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
-import { Pressable } from "react-native";
-import { useTheme } from "../../hooks/useTheme";
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Dimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Pressable,
+  ScrollView,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ThemedText } from '../../components/ThemedText';
+import { ThemedView } from '../../components/ThemedView';
+import { useTheme } from '../../hooks/useTheme';
+import DraftScreen from './draft';
+import HistoryScreen from './storia';
+import StatsScreen from './stats';
 
-export default function TabLayout() {
+// ─── Constants ───────────────────────────────────────────────────────────────
+
+const PAGE_KEY = '@nav/page';
+const { width: W } = Dimensions.get('window');
+
+const PAGES = [
+  { key: 'draft',  Screen: DraftScreen,   title: 'Draft',      icon: 'square.grid.2x2' },
+  { key: 'stats',  Screen: StatsScreen,   title: 'Statistics', icon: 'chart.bar.fill' },
+  { key: 'storia', Screen: HistoryScreen, title: 'History',    icon: 'clock.arrow.trianglehead.counterclockwise.rotate.90' },
+] as const;
+
+// ─── Layout ──────────────────────────────────────────────────────────────────
+
+export default function CarouselLayout() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
+  const scrollRef = useRef<ScrollView>(null);
+
+  const [pageIndex, setPageIndex] = useState(0);
+  const [carouselH, setCarouselH] = useState(0);
+  const [ready, setReady] = useState(false);
+
+  // Restore persisted page index before first render
+  useEffect(() => {
+    AsyncStorage.getItem(PAGE_KEY).then((val) => {
+      if (val != null) {
+        const idx = parseInt(val, 10);
+        if (!isNaN(idx) && idx > 0 && idx < PAGES.length) {
+          setPageIndex(idx);
+        }
+      }
+      setReady(true);
+    });
+  }, []);
+
+  const persistPage = useCallback((idx: number) => {
+    setPageIndex(idx);
+    void AsyncStorage.setItem(PAGE_KEY, String(idx));
+  }, []);
+
+  const navigateTo = useCallback(
+    (idx: number) => {
+      scrollRef.current?.scrollTo({ x: idx * W, animated: true });
+      persistPage(idx);
+    },
+    [persistPage],
+  );
+
+  const onMomentumScrollEnd = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const idx = Math.round(e.nativeEvent.contentOffset.x / W);
+      persistPage(idx);
+    },
+    [persistPage],
+  );
+
+  const TAB_H = 49 + insets.bottom;
 
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: {
+    <ThemedView style={{ flex: 1 }}>
+
+      {/* Carousel — rendered once height and saved index are both known */}
+      <View
+        style={{ flex: 1 }}
+        onLayout={(e) => setCarouselH(e.nativeEvent.layout.height)}
+      >
+        {ready && carouselH > 0 && (
+          <ScrollView
+            ref={scrollRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            scrollEventThrottle={16}
+            onMomentumScrollEnd={onMomentumScrollEnd}
+            contentOffset={{ x: pageIndex * W, y: 0 }}
+            style={{ flex: 1 }}
+          >
+            {PAGES.map(({ key, Screen }) => (
+              <View key={key} style={{ width: W, height: carouselH }}>
+                <Screen />
+              </View>
+            ))}
+          </ScrollView>
+        )}
+      </View>
+
+      {/* Custom tab bar */}
+      <View
+        style={{
+          height: TAB_H,
+          flexDirection: 'row',
           backgroundColor: colors.surface,
-          borderTopColor: colors.border,
           borderTopWidth: 1,
-        },
-        headerShown: false,
-      }}
-    >
-      <Tabs.Screen
-        name="draft"
-        options={{
-          title: "Draft",
-          tabBarIcon: ({ color, size }) => (
-            <SymbolView name="square.grid.2x2" size={size} tintColor={color} />
-          ),
+          borderTopColor: colors.border,
+          paddingBottom: insets.bottom,
         }}
-      />
-      <Tabs.Screen
-        name="stats"
-        options={{
-          title: "Statistiche",
-          tabBarIcon: ({ color, size }) => (
-            <SymbolView name="chart.bar.fill" size={size} tintColor={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="storia"
-        options={{
-          title: "Storico",
-          tabBarIcon: ({ color, size }) => (
-            <SymbolView name="clock.arrow.trianglehead.counterclockwise.rotate.90" size={size} tintColor={color} />
-          ),
-        }}
-      />
-      {/*
-      <Tabs.Screen
-        name="test"
-        options={{
-          title: "Componenti",
-          tabBarIcon: ({ color, size }) => (
-            <SymbolView name="slider.horizontal.3" size={size} tintColor={color} />
-          ),
-        }}
-      />
-    */}
-      <Tabs.Screen
-        name="tracker-tab"
-        options={{
-          title: "Tracker",
-          tabBarIcon: ({ color, size }) => (
-            <SymbolView name="heart.fill" size={size} tintColor={color} />
-          ),
-          tabBarButton: ({ children, style }) => (
+      >
+        {PAGES.map(({ key, title, icon }, idx) => {
+          const active = pageIndex === idx;
+          const tint = active ? colors.primary : colors.textMuted;
+          return (
             <Pressable
-              onPress={() => router.push('/tracker' as any)}
-              style={style as any}
+              key={key}
+              onPress={() => navigateTo(idx)}
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}
             >
-              {children}
+              <SymbolView name={icon as any} size={22} tintColor={tint} />
+              <ThemedText
+                style={{ fontSize: 10, fontWeight: active ? '600' : '400', color: tint }}
+              >
+                {title}
+              </ThemedText>
             </Pressable>
-          ),
-        }}
-      />
-    </Tabs>
+          );
+        })}
+
+        {/* Tracker — push route, not a carousel page */}
+        <Pressable
+          onPress={() => router.push('/tracker' as any)}
+          style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}
+        >
+          <SymbolView name="heart.fill" size={22} tintColor={colors.textMuted} />
+          <ThemedText style={{ fontSize: 10, color: colors.textMuted }}>Tracker</ThemedText>
+        </Pressable>
+      </View>
+
+    </ThemedView>
   );
 }

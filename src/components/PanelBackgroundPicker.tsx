@@ -16,14 +16,14 @@ const SOLID_COLORS = [
 ];
 
 const GRADIENT_PRESETS: Array<{ label: string; colors: [string, string] }> = [
-  { label: 'Notte',       colors: ['#0A0A0F', '#1C1C28'] },
-  { label: 'Fuoco',       colors: ['#8B0000', '#E67E22'] },
-  { label: 'Oceano',      colors: ['#0D3B66', '#1B6CA8'] },
-  { label: 'Foresta',     colors: ['#1B4332', '#2ECC71'] },
-  { label: 'Viola',       colors: ['#2D1B4E', '#6B46C1'] },
-  { label: 'Alba',        colors: ['#C0392B', '#F39C12'] },
-  { label: 'Ghiaccio',    colors: ['#1A3A4A', '#5AADFF'] },
-  { label: 'Tramonto',    colors: ['#744210', '#E67E22'] },
+  { label: 'Night',    colors: ['#0A0A0F', '#1C1C28'] },
+  { label: 'Fire',     colors: ['#8B0000', '#E67E22'] },
+  { label: 'Ocean',    colors: ['#0D3B66', '#1B6CA8'] },
+  { label: 'Forest',   colors: ['#1B4332', '#2ECC71'] },
+  { label: 'Purple',   colors: ['#2D1B4E', '#6B46C1'] },
+  { label: 'Dawn',     colors: ['#C0392B', '#F39C12'] },
+  { label: 'Ice',      colors: ['#1A3A4A', '#5AADFF'] },
+  { label: 'Sunset',   colors: ['#744210', '#E67E22'] },
 ];
 
 interface Props {
@@ -38,9 +38,9 @@ export function PanelBackgroundPicker({ visible, playerName, onSelect, onClose }
   const [activeTab, setActiveTab] = useState<Tab>('color');
 
   const tabs: { key: Tab; label: string }[] = [
-    { key: 'color',    label: 'Colore' },
-    { key: 'gradient', label: 'Gradiente' },
-    { key: 'scryfall', label: 'Carta' },
+    { key: 'color',    label: 'Color' },
+    { key: 'gradient', label: 'Gradient' },
+    { key: 'scryfall', label: 'Card' },
   ];
 
   return (
@@ -49,11 +49,11 @@ export function PanelBackgroundPicker({ visible, playerName, onSelect, onClose }
         {/* Header */}
         <View style={[styles.header, { borderBottomColor: colors.border }]}>
           <ThemedText style={{ fontSize: typography.size.lg, fontWeight: typography.weight.semibold }}>
-            Sfondo — {playerName}
+            Background — {playerName}
           </ThemedText>
           <Pressable onPress={onClose} hitSlop={12}>
             <ThemedText style={{ color: colors.accent, fontWeight: typography.weight.semibold }}>
-              Chiudi
+              Close
             </ThemedText>
           </Pressable>
         </View>
@@ -81,7 +81,7 @@ export function PanelBackgroundPicker({ visible, playerName, onSelect, onClose }
           ))}
         </View>
 
-        {/* Colore solido */}
+        {/* Solid color */}
         {activeTab === 'color' && (
           <ScrollView contentContainerStyle={styles.colorGrid}>
             {SOLID_COLORS.map(hex => (
@@ -94,7 +94,7 @@ export function PanelBackgroundPicker({ visible, playerName, onSelect, onClose }
           </ScrollView>
         )}
 
-        {/* Gradiente */}
+        {/* Gradient */}
         {activeTab === 'gradient' && (
           <ScrollView contentContainerStyle={{ padding: spacing['4'], gap: spacing['3'] }}>
             {GRADIENT_PRESETS.map(g => (

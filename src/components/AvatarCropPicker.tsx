@@ -126,7 +126,7 @@ export function AvatarCropPicker({
           gap: spacing['1'],
         })}
       >
-        <ThemedText style={{ fontSize: 14, color: colors.primary }}>← Cerca immagine</ThemedText>
+        <ThemedText style={{ fontSize: 14, color: colors.primary }}>← Search image</ThemedText>
       </Pressable>
 
       {/* Crop preview */}
@@ -154,13 +154,13 @@ export function AvatarCropPicker({
         </GestureDetector>
 
         <ThemedText variant="muted" style={{ textAlign: 'center', fontSize: 13 }}>
-          Pizzica per ingrandire · Trascina per inquadrare
+          Pinch to zoom · Drag to frame
         </ThemedText>
       </View>
 
       {/* Confirm */}
       <View style={{ paddingTop: spacing['4'] }}>
-        <ThemedPressable label="Conferma inquadratura" onPress={handleConfirm} />
+        <ThemedPressable label="Confirm crop" onPress={handleConfirm} />
       </View>
     </View>
   );

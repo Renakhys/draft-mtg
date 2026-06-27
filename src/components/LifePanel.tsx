@@ -40,7 +40,7 @@ const MANA_SLOTS: ReadonlyArray<{ field: ManaField; label: string; bg: string; t
   { field: 'manaC', label: 'C', bg: '#7B7A78', textColor: '#FFF' },
 ];
 
-// ── Contatori secondari (incremento) ─────────────────────────────────────────
+// ── Secondary counters (increment) ───────────────────────────────────────────
 export const ALL_SECONDARY: ReadonlyArray<{
   field: SecondaryCounterField;
   label: string;
@@ -61,7 +61,7 @@ const RING_LEVELS = [
   { n: 4, desc: 'Whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life.' },
 ] as const;
 
-// ── Tipi carousel ─────────────────────────────────────────────────────────────
+// ── Carousel types ────────────────────────────────────────────────────────────
 type CarouselPage =
   | { kind: 'mana' }
   | { kind: 'ring' }
@@ -83,10 +83,10 @@ interface Props {
   onToggleCounter: (field: SecondaryCounterField) => void;
   ringEnabled: boolean;
   onToggleRing: () => void;
-  // globale (stesso valore per entrambi i pannelli)
+  // global (same value for both panels)
   monarchEnabled: boolean;
   onToggleMonarch: () => void;
-  // dati monarch
+  // monarch data
   monarchId: number | null;
   onClaimMonarch: () => void;
   onReleaseMonarch: () => void;
@@ -155,10 +155,10 @@ const manaS2 = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, paddingHorizontal: 24 },
 });
 
-// ── Stili condivisi zone top/bottom ───────────────────────────────────────────
-// Pattern: Pressable zone (flex:1) x2 PRIMA nel JSX, contentOverlay ULTIMA.
-// z-order: ultimo figlio = sopra. contentOverlay ha pointerEvents="none"
-// quindi i tocchi passano attraverso alle zone pressabili sottostanti.
+// ── Shared styles for top/bottom zones ────────────────────────────────────────
+// Pattern: Pressable zone (flex:1) x2 FIRST in JSX, contentOverlay LAST.
+// z-order: last child = on top. contentOverlay has pointerEvents="none"
+// so touches pass through to the pressable zones below.
 const zoneS = StyleSheet.create({
   page: { flex: 1, flexDirection: 'column' },
   zone: { flex: 1 },
@@ -204,14 +204,14 @@ function CounterPage({ meta, player, onCounterDelta }: {
       <Pressable style={({ pressed }) => [zoneS.zone, pressed && zoneS.pressed]}
         onPress={() => { onCounterDelta(meta.field, -1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
         onLongPress={() => startRepeat(-1)} onPressOut={stopRepeat} delayLongPress={300} />
-      {/* contentOverlay ULTIMO = z-order sopra le zone */}
+      {/* contentOverlay LAST = z-order above zones */}
       <View style={zoneS.overlay} pointerEvents="none">
         <Text style={[zoneS.arrowHint, { color: dim }]}>▲</Text>
         <View style={zoneS.center}>
           <Text style={[ctrS.icon, { color: dim }]}>{meta.icon}</Text>
           <Text style={[ctrS.label, { color: dim }]}>{meta.label.toUpperCase()}</Text>
           <Text style={[ctrS.value, { color: accent }]}>{value}</Text>
-          {isAlert && <Text style={ctrS.alertText}>⚠ limite: {meta.alertAt}</Text>}
+          {isAlert && <Text style={ctrS.alertText}>⚠ limit: {meta.alertAt}</Text>}
         </View>
         <Text style={[zoneS.arrowHint, { color: dim }]}>▼</Text>
       </View>
@@ -233,15 +233,15 @@ function RingPage({ ringLevel, onSetRingLevel }: { ringLevel: number; onSetRingL
         onPress={() => { if (ringLevel < 4) { onSetRingLevel(ringLevel + 1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } }} />
       <Pressable style={({ pressed }) => [zoneS.zone, pressed && zoneS.pressed]}
         onPress={() => { if (ringLevel > 0) { onSetRingLevel(ringLevel - 1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } }} />
-      {/* contentOverlay ULTIMO = z-order sopra le zone */}
+      {/* contentOverlay LAST = z-order above zones */}
       <View style={zoneS.overlay} pointerEvents="none">
         <Text style={zoneS.arrowHint}>▲</Text>
         <View style={zoneS.center}>
-          {/* Cerchio dorato al posto dell'emoji anello */}
+          {/* Golden circle instead of ring emoji */}
           <View style={ringS.ringIcon}>
             <View style={ringS.ringInner} />
           </View>
-          <Text style={pgS.pageTitle}>ANELLO TI TENTA</Text>
+          <Text style={pgS.pageTitle}>RING TEMPTS YOU</Text>
           <View style={ringS.pipRow}>
             {[1, 2, 3, 4].map(n => (
               <View key={n} style={[ringS.pip, ringLevel >= n && ringS.pipActive]} />
@@ -306,14 +306,14 @@ function MonarchPage({ playerIndex, monarchId, onClaimMonarch, onReleaseMonarch 
       }}>
       <Text style={[monS.crown, isMonarch && monS.crownActive]}>👑</Text>
       <Text style={[monS.statusLabel, isMonarch && monS.statusLabelActive]}>
-        {isMonarch ? 'SEI IL MONARCA' : otherHas ? 'ALTRO GIOCATORE\nÈ IL MONARCA' : 'NESSUN MONARCA'}
+        {isMonarch ? 'YOU ARE THE MONARCH' : otherHas ? 'ANOTHER PLAYER\nIS THE MONARCH' : 'NO MONARCH'}
       </Text>
       <Text style={monS.hint}>
-        {isMonarch ? '— tocca per rilasciare —' : '— tocca per dichiarare —'}
+        {isMonarch ? '— tap to release —' : '— tap to claim —'}
       </Text>
       {isMonarch && (
         <View style={monS.badge}>
-          <Text style={monS.badgeText}>Peschi 1 carta al termine del tuo turno</Text>
+          <Text style={monS.badgeText}>Draw 1 card at the end of your turn</Text>
         </View>
       )}
     </Pressable>
@@ -353,7 +353,7 @@ function SettingsPage({
         <Text style={setS.rowIcon}>{icon}</Text>
         <View style={{ flex: 1 }}>
           <Text style={[setS.rowLabel, { color: on ? '#FAFAFA' : '#FFFFFF88' }]}>{label}</Text>
-          {isGlobal && <Text style={setS.globalTag}>tutti i giocatori</Text>}
+          {isGlobal && <Text style={setS.globalTag}>all players</Text>}
         </View>
         <View style={[setS.pill, on && setS.pillOn]}>
           <Text style={[setS.pillText, { color: on ? '#0A0A0F' : '#FFFFFF55' }]}>{on ? 'ON' : 'OFF'}</Text>
@@ -364,13 +364,13 @@ function SettingsPage({
 
   return (
     <View style={pgS.centered}>
-      <Text style={pgS.pageTitle}>CONTATORI AGGIUNTIVI</Text>
+      <Text style={pgS.pageTitle}>ADDITIONAL COUNTERS</Text>
       <View style={setS.list}>
         {ALL_SECONDARY.map(({ field, label, icon }) => (
           <Row key={field} icon={icon} label={label}
             on={enabledCounters.has(field)} onPress={() => onToggle(field)} />
         ))}
-        <Row icon="○" label="Anello ti Tenta" on={ringEnabled} onPress={onToggleRing} />
+        <Row icon="○" label="Ring Tempts You" on={ringEnabled} onPress={onToggleRing} />
         <Row icon="👑" label="Monarca" on={monarchEnabled} onPress={onToggleMonarch} global />
       </View>
     </View>
@@ -388,7 +388,7 @@ const setS = StyleSheet.create({
   pillText: { fontSize: 11, fontWeight: '700', letterSpacing: 1 },
 });
 
-// ── Stili pagine generiche ────────────────────────────────────────────────────
+// ── Generic page styles ───────────────────────────────────────────────────────
 const pgS = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 },
   pageTitle: { fontSize: 10, fontWeight: '700', letterSpacing: 2, color: '#FFFFFF55' },
@@ -408,7 +408,7 @@ export function LifePanel({
   const scrollRef = useRef<ScrollView>(null);
   const prevPagesLengthRef = useRef<number | null>(null);
 
-  // ── Pagine reali ──────────────────────────────────────────────────────────
+  // ── Real pages ────────────────────────────────────────────────────────────
   const realPages = useMemo<CarouselPage[]>(() => [
     { kind: 'mana' },
     ...(ringEnabled ? [{ kind: 'ring' as const }] : []),
@@ -417,14 +417,14 @@ export function LifePanel({
     { kind: 'settings' },
   ], [enabledCounters, ringEnabled, monarchEnabled]);
 
-  // ── Pagine estese per loop [clone_last, ...real, clone_first] ─────────────
+  // ── Extended pages for loop [clone_last, ...real, clone_first] ───────────
   const extendedPages = useMemo<CarouselPage[]>(() => {
     if (realPages.length <= 1) return realPages;
     return [realPages[realPages.length - 1], ...realPages, realPages[0]];
   }, [realPages]);
   const LOOP_OFFSET = realPages.length > 1 ? 1 : 0;
 
-  // Reset scroll quando overlay si apre
+  // Reset scroll when overlay opens
   useEffect(() => {
     if (showCounterOverlay) {
       setCounterPage(0);
@@ -433,7 +433,7 @@ export function LifePanel({
     }
   }, [showCounterOverlay]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // useLayoutEffect: aggiorna page index PRIMA del paint al toggle counter
+  // useLayoutEffect: update page index BEFORE paint when toggling counters
   useLayoutEffect(() => {
     const prev = prevPagesLengthRef.current;
     prevPagesLengthRef.current = realPages.length;
@@ -489,7 +489,7 @@ export function LifePanel({
   const snapStyle = useAnimatedStyle(() => ({ opacity: snapOpacity.value }));
   const flashStyle = useAnimatedStyle(() => ({ opacity: flashOpacity.value, backgroundColor: '#E74C3C' }));
 
-  // ── Delta vita ────────────────────────────────────────────────────────────
+  // ── Life delta ────────────────────────────────────────────────────────────
   const deltaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lifeRepeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const accDelta = useRef(0);
@@ -519,15 +519,15 @@ export function LifePanel({
   return (
     <View style={styles.container}>
 
-      {/* 1. Sfondo */}
+      {/* 1. Background */}
       <Animated.View style={[StyleSheet.absoluteFill, snapStyle]}>
         <PanelBg bg={player.background} />
       </Animated.View>
 
-      {/* 2. Overlay scuro */}
+      {/* 2. Dark overlay */}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
 
-      {/* 3. Tap zones vita */}
+      {/* 3. Life tap zones */}
       <View style={[StyleSheet.absoluteFill, { flexDirection: 'column' }]}
         pointerEvents={showCounterOverlay ? 'none' : 'box-none'}>
         <Pressable style={({ pressed }) => [styles.lifeZone, pressed && { backgroundColor: 'rgba(255,255,255,0.06)' }]}
@@ -538,7 +538,7 @@ export function LifePanel({
           onLongPress={() => startRepeat(-5)} onPressOut={stopRepeat} delayLongPress={300} />
       </View>
 
-      {/* 4. Frecce vita */}
+      {/* 4. Life arrows */}
       {!showCounterOverlay && (
         <View style={[StyleSheet.absoluteFill, { flexDirection: 'column' }]} pointerEvents="none">
           <View style={styles.lifeZone}><ThemedText style={styles.zoneHint}>▲</ThemedText></View>
@@ -546,14 +546,14 @@ export function LifePanel({
         </View>
       )}
 
-      {/* 5. Vita */}
+      {/* 5. Life */}
       {!showCounterOverlay && (
         <View style={styles.lifeContainer} pointerEvents="none">
           <Text style={[styles.lifeText, { color: isDead ? '#E74C3C' : '#FAFAFA' }]}>{player.life}</Text>
         </View>
       )}
 
-      {/* 6. Icone angolo (skull / crown) — stessa posizione */}
+      {/* 6. Corner icons (skull / crown) — same position */}
       {!showCounterOverlay && (isDead || isMonarch) && (
         <View style={styles.cornerIcons} pointerEvents="none">
           {isDead && <Text style={styles.cornerIcon}>💀</Text>}
@@ -561,7 +561,7 @@ export function LifePanel({
         </View>
       )}
 
-      {/* 7. Carousel contatori */}
+      {/* 7. Counter carousel */}
       {showCounterOverlay && (
         <View style={[StyleSheet.absoluteFill, styles.overlay]}>
           <ScrollView ref={scrollRef} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
@@ -586,7 +586,7 @@ export function LifePanel({
             ))}
           </ScrollView>
 
-          {/* Dots — pagine reali; paddingBottom 36 sopra il nameRow */}
+          {/* Dots — real pages; paddingBottom 36 above nameRow */}
           <View style={styles.dots}>
             {realPages.map((page, i) => (
               <View key={i} style={[
@@ -600,7 +600,7 @@ export function LifePanel({
         </View>
       )}
 
-      {/* 8. Nome */}
+      {/* 8. Name */}
       <View style={styles.nameRow} pointerEvents="none">
         <ThemedText numberOfLines={1} style={{
           color: '#FAFAFACC',
@@ -617,7 +617,7 @@ export function LifePanel({
       {/* 9. Delta overlay */}
       <DeltaOverlay delta={pendingDelta} />
 
-      {/* 10. Effetti visivi */}
+      {/* 10. Visual effects */}
       <Animated.View style={[StyleSheet.absoluteFill, { borderWidth: 3, borderColor: '#E74C3C' }, criticalBorderStyle]} pointerEvents="none" />
       <Animated.View style={[StyleSheet.absoluteFill, flashStyle]} pointerEvents="none" />
     </View>

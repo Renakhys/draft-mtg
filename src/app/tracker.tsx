@@ -35,7 +35,7 @@ function formatTimer(ms: number): string {
 // ─── Confirm modal ───────────────────────────────────────────────────────────
 
 function ConfirmModal({
-  title, body, confirmLabel = 'Conferma', cancelLabel = 'Annulla', danger = false,
+  title, body, confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false,
   onCancel, onConfirm,
 }: {
   title: string; body: string; confirmLabel?: string; cancelLabel?: string;
@@ -95,20 +95,20 @@ function PlayerEditModal({
   return (
     <Modal visible transparent statusBarTranslucent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {/* backdrop piccolo → sheet prende quasi tutta la schermata */}
+        {/* small backdrop → sheet takes almost the whole screen */}
         <Pressable style={{ height: 60, backgroundColor: 'rgba(0,0,0,0.55)' }} onPress={onClose} />
         <View style={[styles.editSheet, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
           {/* Header */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing['4'] }}>
             <ThemedText style={{ fontWeight: typography.weight.semibold, fontSize: typography.size.lg }}>
-              Modifica giocatore
+              Edit player
             </ThemedText>
             <Pressable onPress={onClose} hitSlop={12}>
-              <ThemedText style={{ color: colors.textMuted }}>Chiudi</ThemedText>
+              <ThemedText style={{ color: colors.textMuted }}>Close</ThemedText>
             </Pressable>
           </View>
 
-          {/* Selezione giocatore */}
+          {/* Player selection */}
           <View style={{ flexDirection: 'row', gap: spacing['2'], marginBottom: spacing['4'] }}>
             {players.map((p, i) => (
               <Pressable key={i} onPress={() => switchPlayer(i)}
@@ -124,7 +124,7 @@ function PlayerEditModal({
             ))}
           </View>
 
-          {/* Sfondo attuale */}
+          {/* Current background */}
           <View style={[styles.bgPreview, { borderRadius: radius.lg, borderColor: colors.border }]}>
             {bg.type === 'color' && <View style={[StyleSheet.absoluteFill, { backgroundColor: bg.value }]} />}
             {bg.type === 'gradient' && (
@@ -134,11 +134,11 @@ function PlayerEditModal({
               <Image source={{ uri: bg.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
             )}
             <View style={{ position: 'absolute', bottom: 6, left: 10 }}>
-              <ThemedText style={{ fontSize: 10, color: '#FFFFFF99', letterSpacing: 0.5 }}>SFONDO ATTUALE</ThemedText>
+              <ThemedText style={{ fontSize: 10, color: '#FFFFFF99', letterSpacing: 0.5 }}>CURRENT BACKGROUND</ThemedText>
             </View>
           </View>
 
-          {/* Nome */}
+          {/* Name */}
           <View style={{ flexDirection: 'row', gap: spacing['2'], marginBottom: spacing['4'] }}>
             <TextInput
               value={name}
@@ -150,18 +150,18 @@ function PlayerEditModal({
                 paddingHorizontal: spacing['3'], paddingVertical: spacing['2'],
                 color: colors.text, fontSize: typography.size.md,
               }}
-              placeholder="Nome"
+              placeholder="Name"
               placeholderTextColor={colors.textMuted}
             />
             <Pressable onPress={() => onSave(sel, name.trim() || players[sel].name)}
               style={[styles.saveBtn, { backgroundColor: colors.accent, borderRadius: radius.md }]}>
-              <ThemedText style={{ color: '#0A0A0F', fontWeight: typography.weight.bold }}>Salva</ThemedText>
+              <ThemedText style={{ color: '#0A0A0F', fontWeight: typography.weight.bold }}>Save</ThemedText>
             </Pressable>
           </View>
 
           {/* Scryfall */}
           <ThemedText style={{ color: colors.textMuted, fontSize: typography.size.sm, marginBottom: spacing['2'] }}>
-            Cambia sfondo — cerca una carta
+            Change background — search a card
           </ThemedText>
           <View style={{ flex: 1 }}>
             <ScryfallSearch
@@ -194,11 +194,11 @@ function ConfigModal({ onStart }: { onStart: (config: GameConfig) => void }) {
         ]}
       >
         <ThemedText style={{ fontSize: typography.size['2xl'], fontWeight: typography.weight.bold, marginBottom: spacing['6'] }}>
-          Nuova partita
+          New game
         </ThemedText>
 
         <ThemedText style={{ color: colors.textMuted, marginBottom: spacing['3'] }}>
-          Punti vita iniziali
+          Starting life points
         </ThemedText>
 
         <View style={{ flexDirection: 'row', gap: spacing['2'], marginBottom: spacing['4'] }}>
@@ -267,7 +267,7 @@ function ConfigModal({ onStart }: { onStart: (config: GameConfig) => void }) {
           style={[styles.startBtn, { backgroundColor: colors.accent, borderRadius: radius.lg }]}
         >
           <ThemedText style={{ color: '#0A0A0F', fontWeight: typography.weight.extrabold, fontSize: typography.size.lg }}>
-            Inizia
+            Start
           </ThemedText>
         </Pressable>
       </View>
@@ -305,11 +305,11 @@ export default function TrackerScreen() {
   const [showConfig, setShowConfig] = useState(false);
   const [toolbarExpanded, setToolbarExpanded] = useState(false);
   const [editPlayer, setEditPlayer] = useState<number | null>(null);
-  // enabledCounters[0] = P1, enabledCounters[1] = P2 — contatori secondari per-player
+  // enabledCounters[0] = P1, enabledCounters[1] = P2 — per-player secondary counters
   const [enabledCounters, setEnabledCounters] = useState<[Set<SecondaryCounterField>, Set<SecondaryCounterField>]>(
     [new Set(), new Set()]
   );
-  // ringEnabled[0/1] per-player; monarchEnabled globale
+  // ringEnabled[0/1] per-player; monarchEnabled global
   const [ringEnabled, setRingEnabled] = useState<[boolean, boolean]>([false, false]);
   const [monarchEnabled, setMonarchEnabled] = useState(false);
 
@@ -334,13 +334,13 @@ export default function TrackerScreen() {
   } | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Avvio timer
+  // Timer start
   useEffect(() => {
     timerRef.current = setInterval(() => tick(1000), 1000);
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, []);
 
-  // Prima apertura: se arrivano params da MatchCard
+  // First open: if params arrive from MatchCard
   useEffect(() => {
     if (!params.p1 || !params.p2) return;
 
@@ -360,9 +360,9 @@ export default function TrackerScreen() {
 
     if (session && session.active) {
       setConfirmConfig({
-        title: 'Partita in corso',
-        body: 'Resettare la sessione attuale e iniziarne una nuova?',
-        confirmLabel: 'Nuova partita',
+        title: 'Game in progress',
+        body: 'Reset the current session and start a new one?',
+        confirmLabel: 'New game',
         onConfirm: () => launch(true),
       });
     } else {
@@ -370,7 +370,7 @@ export default function TrackerScreen() {
     }
   }, []);
 
-  // Se non c'è sessione e non arrivano params, mostra config
+  // If no session and no params, show config
   useEffect(() => {
     if (!session && !params.p1) setShowConfig(true);
   }, [session]);
@@ -382,9 +382,9 @@ export default function TrackerScreen() {
 
   const handleReset = () => {
     setConfirmConfig({
-      title: 'Ricomincia',
-      body: 'Resettare la partita con la stessa configurazione?',
-      confirmLabel: 'Ricomincia',
+      title: 'Restart',
+      body: 'Reset the game with the same configuration?',
+      confirmLabel: 'Restart',
       onConfirm: resetSession,
     });
   };
@@ -398,7 +398,7 @@ export default function TrackerScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#0A0A0F' }}>
-      {/* Confirm modal — fuori da session block, funziona anche all'apertura */}
+      {/* Confirm modal — outside session block, works on open too */}
       {confirmConfig && (
         <ConfirmModal
           title={confirmConfig.title}
@@ -416,7 +416,7 @@ export default function TrackerScreen() {
         </SafeAreaView>
       ) : session ? (
         <>
-          {/* Pannello giocatore 2 — ruotato 180° */}
+          {/* Player 2 panel — rotated 180° */}
           <View style={[styles.panel, { transform: [{ rotate: '180deg' }] }]}>
             <LifePanel
               player={session.players[1]}
@@ -439,7 +439,7 @@ export default function TrackerScreen() {
             />
           </View>
 
-          {/* Pannello giocatore 1 */}
+          {/* Player 1 panel */}
           <View style={styles.panel}>
             <LifePanel
               player={session.players[0]}
@@ -462,7 +462,7 @@ export default function TrackerScreen() {
             />
           </View>
 
-          {/* Toolbar centrale */}
+          {/* Center toolbar */}
           <LifeTrackerToolbar
             onPlayerEdit={() => setEditPlayer(0)}
             onUndo={undo}
@@ -472,7 +472,7 @@ export default function TrackerScreen() {
             timerLabel={timerLabel}
           />
 
-          {/* Player edit modal (nome + sfondo Scryfall) */}
+          {/* Player edit modal (name + Scryfall background) */}
           {editPlayer !== null && (
             <PlayerEditModal
               players={session.players}

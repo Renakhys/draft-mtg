@@ -13,9 +13,9 @@ interface CounterDef {
 }
 
 const COUNTERS: CounterDef[] = [
-  { field: 'poison',     icon: '☠',  label: 'Veleno',    maxAlert: 10 },
-  { field: 'energy',     icon: '⚡', label: 'Energia' },
-  { field: 'experience', icon: '✦',  label: 'Esperienza' },
+  { field: 'poison',     icon: '☠',  label: 'Poison',     maxAlert: 10 },
+  { field: 'energy',     icon: '⚡', label: 'Energy' },
+  { field: 'experience', icon: '✦',  label: 'Experience' },
 ];
 
 interface Props {

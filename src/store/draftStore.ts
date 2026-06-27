@@ -11,9 +11,9 @@ interface DraftState {
   rounds: Record<number, Round[]>;
   /** round_id → matches */
   matches: Record<number, Match[]>;
-  /** draft_id → statistiche per giocatore */
+  /** draft_id → player stats */
   playerStats: Record<number, DraftPlayerStats[]>;
-  /** draft_id → mazzi */
+  /** draft_id → decks */
   decks: Record<number, DraftDeck[]>;
   isLoading: boolean;
   error: string | null;
@@ -32,6 +32,8 @@ interface DraftState {
   fetchCompletedDraftStats: () => Promise<void>;
   fetchCompletedDraftMatches: () => Promise<void>;
   upsertDeck: (draftId: number, playerId: number, colors: DeckColors) => Promise<void>;
+  renameDraft: (draftId: number, name: string) => Promise<void>;
+  deleteDraft: (draftId: number) => Promise<void>;
 }
 
 type DeckColors = Pick<DraftDeck, 'is_white' | 'is_blue' | 'is_black' | 'is_red' | 'is_green' | 'is_colorless'>;
@@ -66,7 +68,7 @@ export const useDraftStore = create<DraftState>((set, get) => ({
   fetchDraftDetails: async (draftId: number) => {
     set({ isLoading: true, error: null });
 
-    // Round del draft
+    // Draft rounds
     const { data: roundsData, error: roundsError } = await supabase
       .from('rounds')
       .select('*')
@@ -79,7 +81,7 @@ export const useDraftStore = create<DraftState>((set, get) => ({
     }
     const draftRounds = (roundsData ?? []) as Round[];
 
-    // Match di tutti i round
+    // Matches for all rounds
     const roundIds = draftRounds.map((r) => r.id);
     const roundMatches: Record<number, Match[]> = {};
     if (roundIds.length > 0) {
@@ -98,13 +100,13 @@ export const useDraftStore = create<DraftState>((set, get) => ({
       }
     }
 
-    // Statistiche giocatori
+    // Player stats
     const { data: statsData, error: statsError } = await supabase
       .from('draft_player_stats')
       .select('*')
       .eq('draft_id', draftId);
 
-    // Mazzi
+    // Decks
     const { data: decksData, error: decksError } = await supabase
       .from('draft_decks')
       .select('*')
@@ -454,6 +456,53 @@ export const useDraftStore = create<DraftState>((set, get) => ({
       playerStats: { ...state.playerStats, ...statsByDraft },
       decks: { ...state.decks, ...decksByDraft },
     }));
+  },
+
+  renameDraft: async (draftId, name) => {
+    const { error } = await supabase
+      .from('drafts')
+      .update({ name })
+      .eq('id', draftId);
+    if (error) {
+      toast.error(error.message);
+      set({ error: error.message });
+      throw new Error(error.message);
+    }
+    set((state) => ({
+      drafts: state.drafts.map((d) => (d.id === draftId ? { ...d, name } : d)),
+    }));
+  },
+
+  deleteDraft: async (draftId) => {
+    const roundIds = (get().rounds[draftId] ?? []).map((r) => r.id);
+    if (roundIds.length > 0) {
+      await supabase.from('matches').delete().in('round_id', roundIds);
+    }
+    await Promise.all([
+      supabase.from('rounds').delete().eq('draft_id', draftId),
+      supabase.from('draft_player_stats').delete().eq('draft_id', draftId),
+      supabase.from('draft_decks').delete().eq('draft_id', draftId),
+    ]);
+    const { error } = await supabase.from('drafts').delete().eq('id', draftId);
+    if (error) {
+      toast.error(error.message);
+      set({ error: error.message });
+      throw new Error(error.message);
+    }
+    set((state) => {
+      const updatedMatches = { ...state.matches };
+      for (const rid of roundIds) delete updatedMatches[rid];
+      const { [draftId]: _r, ...remainingRounds } = state.rounds;
+      const { [draftId]: _s, ...remainingStats } = state.playerStats;
+      const { [draftId]: _d, ...remainingDecks } = state.decks;
+      return {
+        drafts: state.drafts.filter((d) => d.id !== draftId),
+        rounds: remainingRounds,
+        matches: updatedMatches,
+        playerStats: remainingStats,
+        decks: remainingDecks,
+      };
+    });
   },
 
   upsertDeck: async (draftId, playerId, colors) => {

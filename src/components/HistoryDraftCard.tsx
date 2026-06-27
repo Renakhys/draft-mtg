@@ -23,7 +23,7 @@ export function HistoryDraftCard({ draft, stats, decks, players }: Props) {
   const deckMap = new Map(decks.map((d) => [d.player_id, d]));
   const sorted = [...stats].sort((a, b) => a.rank - b.rank);
 
-  const date = new Date(draft.created_at).toLocaleDateString('it-IT', {
+  const date = new Date(draft.created_at).toLocaleDateString('en-US', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -67,7 +67,7 @@ export function HistoryDraftCard({ draft, stats, decks, players }: Props) {
           }}
         >
           <ThemedText style={{ fontSize: 11, fontWeight: '600', color: colors.textMuted }}>
-            {draft.player_ids.length} giocatori
+            {draft.player_ids.length} player{draft.player_ids.length === 1 ? '' : 's'}
           </ThemedText>
         </View>
         <ThemedText style={{ fontSize: 10, color: colors.borderStrong }}>{expanded ? '▼' : '▶'}</ThemedText>
@@ -134,8 +134,8 @@ export function HistoryDraftCard({ draft, stats, decks, players }: Props) {
             }}
           >
             <ThemedText style={{ width: 24, fontSize: 10, color: colors.textMuted, textAlign: 'center' }}>#</ThemedText>
-            <ThemedText style={{ flex: 1, fontSize: 10, color: colors.textMuted, marginLeft: spacing['3'] }}>GIOCATORE</ThemedText>
-            <ThemedText style={{ fontSize: 10, color: colors.textMuted, width: 40, textAlign: 'center' }}>V-P-S</ThemedText>
+            <ThemedText style={{ flex: 1, fontSize: 10, color: colors.textMuted, marginLeft: spacing['3'] }}>PLAYER</ThemedText>
+            <ThemedText style={{ fontSize: 10, color: colors.textMuted, width: 40, textAlign: 'center' }}>W-D-L</ThemedText>
             <ThemedText style={{ fontSize: 10, color: colors.textMuted, width: 28, textAlign: 'right' }}>PTS</ThemedText>
           </View>
 

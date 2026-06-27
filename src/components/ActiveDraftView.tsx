@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Modal, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import type { DeckColorField } from './DeckColorPicker';
@@ -24,7 +24,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
   const {
     fetchDraftDetails, playerStats, rounds, matches, decks,
     updateMatch, addRoundWithMatches, completeRound, uncompleteRound,
-    deleteRound, completeDraft, upsertDeck,
+    deleteRound, completeDraft, upsertDeck, renameDraft, deleteDraft,
   } = useDraftStore();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -36,6 +36,12 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
   const [roundConcluded, setRoundConcluded] = useState(false);
   const [expandedPlayerId, setExpandedPlayerId] = useState<number | null>(null);
   const [collapsedRounds, setCollapsedRounds] = useState<Set<number>>(new Set());
+
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [savingName, setSavingName] = useState(false);
+  const [deletingDraft, setDeletingDraft] = useState(false);
+  const editInputRef = useRef<TextInput>(null);
 
   useEffect(() => {
     fetchDraftDetails(draft.id);
@@ -93,7 +99,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
     upsertDeck(draft.id, playerId, { ...current, [field]: !current[field] }).catch(() => {});
   };
 
-  const handleConcludiRound = async () => {
+  const handleCompleteRound = async () => {
     if (!lastRound) return;
     setAddingRound(true);
     try {
@@ -119,7 +125,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
     }
   };
 
-  const handleAnnullaRound = async () => {
+  const handleUndoRound = async () => {
     if (!lastCompletedRound) return;
     setUndoingRound(true);
     try {
@@ -129,6 +135,47 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
     } finally {
       setUndoingRound(false);
     }
+  };
+
+  const handleOpenEdit = () => {
+    setEditName(draft.name);
+    setEditModalVisible(true);
+    setTimeout(() => editInputRef.current?.focus(), 100);
+  };
+
+  const handleSaveName = async () => {
+    const trimmed = editName.trim();
+    if (!trimmed || trimmed === draft.name) { setEditModalVisible(false); return; }
+    setSavingName(true);
+    try {
+      await renameDraft(draft.id, trimmed);
+      setEditModalVisible(false);
+    } finally {
+      setSavingName(false);
+    }
+  };
+
+  const handleDeleteDraft = () => {
+    Alert.alert(
+      'Delete Draft',
+      `Delete "${draft.name}"? This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            setEditModalVisible(false);
+            setDeletingDraft(true);
+            try {
+              await deleteDraft(draft.id);
+            } finally {
+              setDeletingDraft(false);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const buildColorsString = (playerId: number): string => {
@@ -185,19 +232,28 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
           />
         }
       >
-        <View style={{ gap: spacing['1'] }}>
-          <ThemedText variant="title">{draft.name}</ThemedText>
-          <ThemedText variant="muted">
-            {new Date(draft.created_at).toLocaleDateString('it-IT', {
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-            })}
-          </ThemedText>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+          <View style={{ flex: 1, gap: spacing['1'] }}>
+            <ThemedText variant="title">{draft.name}</ThemedText>
+            <ThemedText variant="muted">
+              {new Date(draft.created_at).toLocaleDateString('en-US', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+              })}
+            </ThemedText>
+          </View>
+          <Pressable
+            onPress={handleOpenEdit}
+            hitSlop={12}
+            style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1, paddingTop: 4, paddingLeft: spacing['3'] })}
+          >
+            <ThemedText style={{ fontSize: 22, color: colors.textMuted, lineHeight: 26 }}>⋯</ThemedText>
+          </Pressable>
         </View>
 
-        {/* Classifica */}
-        <SectionCard title="CLASSIFICA" badge={`${draft.player_ids.length}`}>
+        {/* Standings */}
+        <SectionCard title="STANDINGS" badge={`${draft.player_ids.length}`}>
           <View
             style={{
               flexDirection: 'row',
@@ -210,8 +266,8 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
             }}
           >
             <ThemedText style={{ width: 24, fontSize: 10, color: colors.textMuted, textAlign: 'center' }}>#</ThemedText>
-            <ThemedText style={{ flex: 1, fontSize: 10, color: colors.textMuted, marginLeft: spacing['3'] }}>GIOCATORE</ThemedText>
-            <ThemedText style={{ fontSize: 10, color: colors.textMuted, width: 40, textAlign: 'center' }}>V-P-S</ThemedText>
+            <ThemedText style={{ flex: 1, fontSize: 10, color: colors.textMuted, marginLeft: spacing['3'] }}>PLAYER</ThemedText>
+            <ThemedText style={{ fontSize: 10, color: colors.textMuted, width: 40, textAlign: 'center' }}>W-D-L</ThemedText>
             <ThemedText style={{ fontSize: 10, color: colors.textMuted, width: 28, textAlign: 'right' }}>PTS</ThemedText>
           </View>
 
@@ -253,7 +309,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
           badge={draftRounds.length > 0 ? `${draftRounds.length}` : undefined}
         >
           {draftRounds.length === 0 ? (
-            <ThemedText variant="muted">Nessun round.</ThemedText>
+            <ThemedText variant="muted">No rounds.</ThemedText>
           ) : (
             <View style={{ gap: spacing['3'] }}>
               {draftRounds.map((round) => {
@@ -299,9 +355,9 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
                         ))}
                         {isLastCompleted && !addingRound && (
                           <ThemedPressable
-                            label="Annulla Round"
+                            label="Undo Round"
                             variant="secondary"
-                            onPress={handleAnnullaRound}
+                            onPress={handleUndoRound}
                             loading={undoingRound}
                           />
                         )}
@@ -312,8 +368,8 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
               })}
               {allMatchesPlayed && !roundConcluded && (
                 <ThemedPressable
-                  label="Concludi Round"
-                  onPress={handleConcludiRound}
+                  label="Complete Round"
+                  onPress={handleCompleteRound}
                   loading={addingRound}
                 />
               )}
@@ -321,6 +377,74 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
           )}
         </SectionCard>
       </ScrollView>
+
+      {/* Edit draft modal */}
+      <Modal
+        visible={editModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditModalVisible(false)}
+      >
+        <Pressable
+          style={{ flex: 1, backgroundColor: '#00000066', justifyContent: 'center', paddingHorizontal: spacing['6'] }}
+          onPress={() => setEditModalVisible(false)}
+        >
+          <Pressable onPress={() => {}} style={{ backgroundColor: colors.surface, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
+            {/* Modal header */}
+            <View style={{ paddingHorizontal: spacing['5'], paddingTop: spacing['5'], paddingBottom: spacing['4'], borderBottomWidth: 1, borderBottomColor: colors.border }}>
+              <ThemedText style={{ fontSize: 16, fontWeight: '600' }}>Edit Draft</ThemedText>
+            </View>
+
+            {/* Name field */}
+            <View style={{ paddingHorizontal: spacing['5'], paddingTop: spacing['4'], gap: spacing['2'] }}>
+              <ThemedText variant="label">NAME</ThemedText>
+              <TextInput
+                ref={editInputRef}
+                value={editName}
+                onChangeText={setEditName}
+                style={{
+                  backgroundColor: colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 10,
+                  paddingHorizontal: spacing['3'],
+                  paddingVertical: spacing['3'],
+                  fontSize: 15,
+                  color: colors.text,
+                }}
+                placeholderTextColor={colors.textMuted}
+                returnKeyType="done"
+                onSubmitEditing={handleSaveName}
+                selectionColor={colors.primary}
+              />
+            </View>
+
+            {/* Save button */}
+            <View style={{ paddingHorizontal: spacing['5'], paddingTop: spacing['3'], paddingBottom: spacing['4'] }}>
+              <ThemedPressable
+                label="Save"
+                variant="primary"
+                onPress={handleSaveName}
+                loading={savingName}
+                disabled={!editName.trim()}
+              />
+            </View>
+
+            {/* Divider */}
+            <View style={{ height: 1, backgroundColor: colors.border, marginHorizontal: spacing['5'] }} />
+
+            {/* Delete button */}
+            <View style={{ paddingHorizontal: spacing['5'], paddingTop: spacing['4'], paddingBottom: spacing['5'] }}>
+              <ThemedPressable
+                label="Delete Draft"
+                variant="danger"
+                onPress={handleDeleteDraft}
+                loading={deletingDraft}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {roundConcluded && (
         <View
@@ -334,7 +458,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
           }}
         >
           <ThemedPressable
-            label="Concludi Draft"
+            label="Close Draft"
             variant="primary"
             onPress={handleCloseDraft}
             loading={closingDraft}

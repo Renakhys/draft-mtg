@@ -28,7 +28,7 @@ function makePlayer(name: string, background: PanelBackground, life: number): Pl
 function defaultPlayers(config: GameConfig): PlayerState[] {
   return Array.from({ length: config.playerCount }, (_, i) => {
     const bg: PanelBackground = { type: 'gradient', colors: PRESET_GRADIENTS[i % PRESET_GRADIENTS.length] };
-    return makePlayer(`Giocatore ${i + 1}`, bg, config.startingLife);
+    return makePlayer(`Player ${i + 1}`, bg, config.startingLife);
   });
 }
 
@@ -136,7 +136,7 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
         const event: LifeEvent = { playerId, delta, field, timestamp: Date.now() };
         const players = session.players.map((p, i) => {
           if (i !== playerId) return p;
-          // ?? 0: sessioni vecchie persistite possono mancare dei nuovi campi
+          // ?? 0: old persisted sessions may be missing new fields
           const current = ((p[field] as number | undefined) ?? 0);
           return { ...p, [field]: Math.max(0, current + delta) };
         });

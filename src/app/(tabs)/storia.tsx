@@ -11,7 +11,7 @@ import { usePlayerStore } from '../../store/playerStore';
 
 const H_PAD = 6 as const;
 
-export default function StoriaScreen() {
+export default function HistoryScreen() {
   const { spacing, colors } = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -57,11 +57,11 @@ export default function StoriaScreen() {
         }
       >
         <View style={{ gap: spacing['1'] }}>
-          <ThemedText variant="title">Storico</ThemedText>
+          <ThemedText variant="title">History</ThemedText>
           <ThemedText variant="muted">
             {completedDrafts.length === 0
-              ? 'Nessun draft completato'
-              : `${completedDrafts.length} draft completat${completedDrafts.length === 1 ? 'o' : 'i'}`}
+              ? 'No completed drafts'
+              : `${completedDrafts.length} completed draft${completedDrafts.length === 1 ? '' : 's'}`}
           </ThemedText>
         </View>
 

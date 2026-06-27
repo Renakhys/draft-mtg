@@ -91,7 +91,7 @@ export function MatchCard({ match, player1Name, player2Name, player1AvatarUrl, p
             <View style={{
               flex: 1, overflow: 'hidden',
               flexDirection: 'row', alignItems: 'center',
-              paddingVertical: spacing['3'], paddingHorizontal: spacing['3'],
+              paddingVertical: spacing['3'], paddingLeft: spacing['3'], paddingRight: spacing['5'],
             }}>
               {player1AvatarUrl && (
                 <Image
@@ -145,7 +145,7 @@ export function MatchCard({ match, player1Name, player2Name, player1AvatarUrl, p
             <View style={{
               flex: 1, overflow: 'hidden',
               flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end',
-              paddingVertical: spacing['3'], paddingHorizontal: spacing['3'],
+              paddingVertical: spacing['3'], paddingLeft: spacing['5'], paddingRight: spacing['3'],
             }}>
               {player2AvatarUrl && (
                 <Image

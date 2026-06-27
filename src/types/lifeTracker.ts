@@ -29,7 +29,7 @@ export interface PlayerState {
   manaR: number;
   manaG: number;
   manaC: number;
-  ringLevel: number; // 0-4: livello dell'Anello ti Tenta
+  ringLevel: number; // 0-4: Ring Tempts You level
   commanderDamage: Record<string, number>;
   background: PanelBackground;
 }
@@ -50,7 +50,7 @@ export interface LifeTrackerSession {
   startedAt: number;
   elapsedMs: number;
   active: boolean;
-  monarchId: number | null; // indice del giocatore monarca, null = nessun monarca
+  monarchId: number | null; // index of the monarch player, null = no monarch
 }
 
 export const MANA_COLOR_HEX: Record<string, string> = {

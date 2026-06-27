@@ -25,22 +25,22 @@ export default function TestScreen() {
         contentContainerStyle={{ padding: spacing["4"], gap: spacing["8"] }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Tipografia */}
-        <Section title="TIPOGRAFIA">
-          <ThemedText variant="title">Titolo principale</ThemedText>
-          <ThemedText variant="subtitle">Sottotitolo di sezione</ThemedText>
+        {/* Typography */}
+        <Section title="TYPOGRAPHY">
+          <ThemedText variant="title">Main title</ThemedText>
+          <ThemedText variant="subtitle">Section subtitle</ThemedText>
           <ThemedText variant="default">
-            Default — testo corpo per descrizioni e contenuti dell'interfaccia.
+            Default — body text for descriptions and interface content.
           </ThemedText>
           <ThemedText variant="muted">
-            Muted — informazioni secondarie con minore enfasi visiva.
+            Muted — secondary information with less visual emphasis.
           </ThemedText>
-          <ThemedText variant="label">LABEL CAMPO</ThemedText>
-          <ThemedText variant="caption">Caption — nota piccola o metadato</ThemedText>
+          <ThemedText variant="label">FIELD LABEL</ThemedText>
+          <ThemedText variant="caption">Caption — small note or metadata</ThemedText>
         </Section>
 
-        {/* Superfici */}
-        <Section title="SUPERFICI (ThemedView)">
+        {/* Surfaces */}
+        <Section title="SURFACES (ThemedView)">
           {(["default", "surface", "elevated"] as const).map((v) => (
             <ThemedView
               key={v}
@@ -57,16 +57,16 @@ export default function TestScreen() {
           ))}
         </Section>
 
-        {/* Pulsanti */}
-        <Section title="PULSANTI (ThemedPressable)">
+        {/* Buttons */}
+        <Section title="BUTTONS (ThemedPressable)">
           <ThemedPressable label="Primary" variant="primary" />
           <ThemedPressable label="Secondary" variant="secondary" />
           <ThemedPressable label="Ghost" variant="ghost" />
           <ThemedPressable label="Danger" variant="danger" />
         </Section>
 
-        {/* Stati */}
-        <Section title="STATI">
+        {/* States */}
+        <Section title="STATES">
           <ThemedPressable label="Primary · loading" variant="primary" loading />
           <ThemedPressable label="Primary · disabled" variant="primary" disabled />
           <ThemedPressable label="Secondary · loading" variant="secondary" loading />
@@ -76,33 +76,33 @@ export default function TestScreen() {
         {/* Toast */}
         <Section title="TOAST">
           <ThemedPressable
-            label="Successo"
+            label="Success"
             variant="primary"
-            onPress={() => toast.success('Operazione completata con successo')}
+            onPress={() => toast.success('Operation completed successfully')}
           />
           <ThemedPressable
-            label="Errore"
+            label="Error"
             variant="danger"
-            onPress={() => toast.error('Si è verificato un errore imprevisto')}
+            onPress={() => toast.error('An unexpected error occurred')}
           />
           <ThemedPressable
             label="Info"
             variant="secondary"
-            onPress={() => toast.info('Informazione di sistema')}
+            onPress={() => toast.info('System information')}
           />
         </Section>
 
-        {/* Tema */}
-        <Section title="TEMA">
+        {/* Theme */}
+        <Section title="THEME">
           <ThemedPressable
-            label={scheme === 'dark' ? 'Passa a Light Mode' : 'Passa a Dark Mode'}
+            label={scheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             variant="secondary"
             onPress={() => Appearance.setColorScheme(scheme === 'dark' ? 'light' : 'dark')}
           />
         </Section>
 
-        {/* Accento */}
-        <Section title="ACCENTO">
+        {/* Accent */}
+        <Section title="ACCENT">
           <ThemedView
             style={{
               padding: spacing["4"],
@@ -113,10 +113,10 @@ export default function TestScreen() {
             }}
           >
             <ThemedText style={{ color: colors.accent }} variant="label">
-              ACCENTO DORATO MTG
+              MTG GOLDEN ACCENT
             </ThemedText>
             <ThemedText variant="default">
-              Usato per highlight importanti, premi o azioni speciali.
+              Used for important highlights, rewards, or special actions.
             </ThemedText>
           </ThemedView>
         </Section>

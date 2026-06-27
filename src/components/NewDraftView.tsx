@@ -102,11 +102,11 @@ export function NewDraftView() {
         >
           {/* ── Header: title + inline name + progress ── */}
           <View style={{ gap: spacing['4'] }}>
-            <ThemedText variant="title">Nuovo Draft</ThemedText>
+            <ThemedText variant="title">New Draft</ThemedText>
 
             {/* Name input — underline style */}
             <View style={{ gap: spacing['1'] }}>
-              <ThemedText variant="label">NOME</ThemedText>
+              <ThemedText variant="label">NAME</ThemedText>
               <TextInput
                 style={{
                   fontSize: 20,
@@ -147,22 +147,22 @@ export function NewDraftView() {
                 }}
               >
                 {enoughPlayers
-                  ? `✓  ${participantIds.length} giocatori`
-                  : `${participantIds.length} / ${MIN_PLAYERS} minimi`}
+                  ? `✓  ${participantIds.length} player${participantIds.length === 1 ? '' : 's'}`
+                  : `${participantIds.length} / ${MIN_PLAYERS} minimum`}
               </ThemedText>
             </View>
           </View>
 
-          {/* ── Partecipanti ── */}
+          {/* ── Participants ── */}
           <SectionCard
-            title="PARTECIPANTI"
+            title="PARTICIPANTS"
             badge={participantIds.length > 0 ? `${participantIds.length}` : undefined}
           >
             {participants.length === 0 ? (
-              <ThemedText variant="muted">Aggiungi giocatori dalla lista qui sotto</ThemedText>
+              <ThemedText variant="muted">Add players from the list below</ThemedText>
             ) : (
               <View style={{ gap: spacing['1'] + 2 }}>
-                {participants.map((player, i) => (
+                {participants.map((player) => (
                   <View
                     key={player.id}
                     style={{
@@ -199,11 +199,6 @@ export function NewDraftView() {
                         </View>
                       );
                     })()}
-                    <ThemedText
-                      style={{ width: 18, fontSize: 12, fontWeight: '700', color: colors.primary, textAlign: 'center' }}
-                    >
-                      {i + 1}
-                    </ThemedText>
                     <ThemedText style={{ flex: 1, fontSize: 14, fontWeight: '600' }}>
                       {player.name}
                     </ThemedText>
@@ -220,9 +215,9 @@ export function NewDraftView() {
             )}
           </SectionCard>
 
-          {/* ── Giocatori disponibili — chip grid ── */}
+          {/* ── Available players — chip grid ── */}
           {availablePlayers.length > 0 && (
-            <SectionCard title="GIOCATORI DISPONIBILI" badge={`${availablePlayers.length}`}>
+            <SectionCard title="AVAILABLE PLAYERS" badge={`${availablePlayers.length}`}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing['2'] }}>
                 {availablePlayers.map((p) => (
                   <Pressable
@@ -263,11 +258,11 @@ export function NewDraftView() {
             </SectionCard>
           )}
 
-          {/* ── Nuovo giocatore ── */}
-          <SectionCard title="NUOVO GIOCATORE">
+          {/* ── New player ── */}
+          <SectionCard title="NEW PLAYER">
             <View style={{ flexDirection: 'row', gap: spacing['2'], alignItems: 'flex-end' }}>
               <ThemedInput
-                placeholder="Nome giocatore"
+                placeholder="Player name"
                 value={newPlayerName}
                 onChangeText={setNewPlayerName}
                 returnKeyType="done"
@@ -275,7 +270,7 @@ export function NewDraftView() {
                 containerStyle={{ flex: 1 }}
               />
               <ThemedPressable
-                label="Aggiungi"
+                label="Add"
                 onPress={handleAddPlayer}
                 disabled={!newPlayerName.trim() || playerLoading}
                 loading={playerLoading}
@@ -297,18 +292,18 @@ export function NewDraftView() {
           }}
         >
           <ThemedCheckbox
-            label="Randomizza l'ordine dei posti"
-            description="Deseleziona per mantenere l'ordine scelto manualmente"
+            label="Randomize seat order"
+            description="Deselect to keep the manually chosen order"
             value={randomize}
             onChange={setRandomize}
           />
           <ThemedPressable
             label={
               !draftName.trim()
-                ? 'Inserisci un nome per il draft'
+                ? 'Enter a name for the draft'
                 : !enoughPlayers
-                  ? `Ancora ${remaining} giocator${remaining === 1 ? 'e' : 'i'}`
-                  : 'Crea Draft'
+                  ? `Need ${remaining} more player${remaining === 1 ? '' : 's'}`
+                  : 'Create Draft'
             }
             onPress={handleCreateDraft}
             disabled={!canCreateDraft || draftLoading}

@@ -77,7 +77,7 @@ export function ScryfallSearch({ onSelect, bottomPadding = 0 }: Props) {
       return;
     }
 
-    // Autocomplete veloce (200ms)
+    // Fast autocomplete (200ms)
     autocompleteTimer.current = setTimeout(async () => {
       try {
         const res = await fetch(
@@ -92,7 +92,7 @@ export function ScryfallSearch({ onSelect, bottomPadding = 0 }: Props) {
       }
     }, 200);
 
-    // Ricerca immagini (450ms)
+    // Image search (450ms)
     setLoading(true);
     searchTimer.current = setTimeout(() => {
       runSearch(`name:${text.trim()}*`);
@@ -103,7 +103,7 @@ export function ScryfallSearch({ onSelect, bottomPadding = 0 }: Props) {
     setQuery(name);
     if (autocompleteTimer.current) clearTimeout(autocompleteTimer.current);
     if (searchTimer.current) clearTimeout(searchTimer.current);
-    // Ricerca esatta per nome selezionato (tutte le stampe/varianti con arte diversa)
+    // Exact search for selected name (all prints/variants with different art)
     runSearch(`!"${name}"`);
   };
 
@@ -135,7 +135,7 @@ export function ScryfallSearch({ onSelect, bottomPadding = 0 }: Props) {
             fontSize: 14,
             color: colors.text,
           }}
-          placeholder="Cerca un'illustrazione MTG…"
+          placeholder="Search an MTG illustration…"
           placeholderTextColor={colors.textMuted}
           value={query}
           onChangeText={handleChange}
@@ -180,7 +180,7 @@ export function ScryfallSearch({ onSelect, bottomPadding = 0 }: Props) {
         </View>
       )}
 
-      {/* Griglia risultati */}
+      {/* Results grid */}
       <FlatList
         style={{ flex: 1 }}
         data={results}
@@ -193,7 +193,7 @@ export function ScryfallSearch({ onSelect, bottomPadding = 0 }: Props) {
         ListEmptyComponent={
           !loading && query.trim().length >= 2 ? (
             <ThemedText variant="muted" style={{ textAlign: 'center', marginTop: spacing['6'] }}>
-              Nessun risultato
+              No results
             </ThemedText>
           ) : null
         }
