@@ -11,6 +11,7 @@ import {
   PanelBackground,
   PRESET_GRADIENTS,
   PlayerState,
+  SecondaryCounterField,
 } from '../types/lifeTracker';
 
 const UNDO_LIMIT = 20;
@@ -51,6 +52,11 @@ export function resolveBackground(
 
 interface LifeTrackerState {
   session: LifeTrackerSession | null;
+  // UI preferences — persisted, not reset on new game
+  enabledCounters: [SecondaryCounterField[], SecondaryCounterField[]];
+  ringEnabled: [boolean, boolean];
+  monarchEnabled: boolean;
+
   startSession: (config: GameConfig) => void;
   startSessionWithPlayers: (
     config: GameConfig,
@@ -65,12 +71,18 @@ interface LifeTrackerState {
   claimMonarch: (playerId: number) => void;
   releaseMonarch: () => void;
   tick: (ms: number) => void;
+  toggleEnabledCounter: (playerIdx: number, field: SecondaryCounterField) => void;
+  setRingEnabled: (playerIdx: number, enabled: boolean) => void;
+  setMonarchEnabled: (enabled: boolean) => void;
 }
 
 export const useLifeTrackerStore = create<LifeTrackerState>()(
   persist(
     (set, get) => ({
       session: null,
+      enabledCounters: [[], []] as [SecondaryCounterField[], SecondaryCounterField[]],
+      ringEnabled: [false, false] as [boolean, boolean],
+      monarchEnabled: false,
 
       startSession(config) {
         set({
@@ -198,6 +210,28 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
         const { session } = get();
         if (!session || !session.active) return;
         set({ session: { ...session, elapsedMs: session.elapsedMs + ms } });
+      },
+
+      toggleEnabledCounter(playerIdx, field) {
+        const prev = get().enabledCounters;
+        const next: [SecondaryCounterField[], SecondaryCounterField[]] = [
+          [...prev[0]], [...prev[1]],
+        ];
+        const idx = next[playerIdx].indexOf(field);
+        if (idx >= 0) next[playerIdx].splice(idx, 1);
+        else next[playerIdx].push(field);
+        set({ enabledCounters: next });
+      },
+
+      setRingEnabled(playerIdx, enabled) {
+        const prev = get().ringEnabled;
+        const next: [boolean, boolean] = [prev[0], prev[1]];
+        next[playerIdx] = enabled;
+        set({ ringEnabled: next });
+      },
+
+      setMonarchEnabled(enabled) {
+        set({ monarchEnabled: enabled });
       },
     }),
     {

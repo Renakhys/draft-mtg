@@ -353,34 +353,24 @@ export default function TrackerScreen() {
   const claimMonarch = useLifeTrackerStore(s => s.claimMonarch);
   const releaseMonarch = useLifeTrackerStore(s => s.releaseMonarch);
   const tick = useLifeTrackerStore(s => s.tick);
+  const enabledCountersRaw = useLifeTrackerStore(s => s.enabledCounters);
+  const ringEnabled = useLifeTrackerStore(s => s.ringEnabled);
+  const monarchEnabled = useLifeTrackerStore(s => s.monarchEnabled);
+  const toggleEnabledCounter = useLifeTrackerStore(s => s.toggleEnabledCounter);
+  const setRingEnabled = useLifeTrackerStore(s => s.setRingEnabled);
+  const setMonarchEnabled = useLifeTrackerStore(s => s.setMonarchEnabled);
+
+  // Arrays from store → Sets for LifePanel (which uses .has())
+  const enabledCounters: [Set<SecondaryCounterField>, Set<SecondaryCounterField>] = [
+    new Set(enabledCountersRaw[0]),
+    new Set(enabledCountersRaw[1]),
+  ];
 
   const [showConfig, setShowConfig] = useState(false);
   const [toolbarExpanded, setToolbarExpanded] = useState(false);
   const [editPlayer, setEditPlayer] = useState<number | null>(null);
-  // enabledCounters[0] = P1, enabledCounters[1] = P2 — per-player secondary counters
-  const [enabledCounters, setEnabledCounters] = useState<[Set<SecondaryCounterField>, Set<SecondaryCounterField>]>(
-    [new Set(), new Set()]
-  );
-  // ringEnabled[0/1] per-player; monarchEnabled global
-  const [ringEnabled, setRingEnabled] = useState<[boolean, boolean]>([false, false]);
-  const [monarchEnabled, setMonarchEnabled] = useState(false);
 
-  const toggleCounter = (playerIdx: number, field: SecondaryCounterField) => {
-    setEnabledCounters(prev => {
-      const next: [Set<SecondaryCounterField>, Set<SecondaryCounterField>] = [new Set(prev[0]), new Set(prev[1])];
-      if (next[playerIdx].has(field)) next[playerIdx].delete(field);
-      else next[playerIdx].add(field);
-      return next;
-    });
-  };
-  const toggleRing = (playerIdx: number) => {
-    setRingEnabled(prev => {
-      const next: [boolean, boolean] = [prev[0], prev[1]];
-      next[playerIdx] = !next[playerIdx];
-      return next;
-    });
-  };
-  const toggleMonarch = () => setMonarchEnabled(prev => !prev);
+  const toggleMonarch = () => setMonarchEnabled(!monarchEnabled);
   const [confirmConfig, setConfirmConfig] = useState<{
     title: string; body: string; confirmLabel: string; onConfirm: () => void;
   } | null>(null);
@@ -528,9 +518,9 @@ export default function TrackerScreen() {
               isDead={session.players[1].life <= 0 || (session.players[1].poison ?? 0) >= 10}
               showCounterOverlay={toolbarExpanded}
               enabledCounters={enabledCounters[1]}
-              onToggleCounter={f => toggleCounter(1, f)}
+              onToggleCounter={f => toggleEnabledCounter(1, f)}
               ringEnabled={ringEnabled[1]}
-              onToggleRing={() => toggleRing(1)}
+              onToggleRing={() => setRingEnabled(1, !ringEnabled[1])}
               monarchEnabled={monarchEnabled}
               onToggleMonarch={toggleMonarch}
               monarchId={session.monarchId ?? null}
@@ -551,9 +541,9 @@ export default function TrackerScreen() {
               isDead={session.players[0].life <= 0 || (session.players[0].poison ?? 0) >= 10}
               showCounterOverlay={toolbarExpanded}
               enabledCounters={enabledCounters[0]}
-              onToggleCounter={f => toggleCounter(0, f)}
+              onToggleCounter={f => toggleEnabledCounter(0, f)}
               ringEnabled={ringEnabled[0]}
-              onToggleRing={() => toggleRing(0)}
+              onToggleRing={() => setRingEnabled(0, !ringEnabled[0])}
               monarchEnabled={monarchEnabled}
               onToggleMonarch={toggleMonarch}
               monarchId={session.monarchId ?? null}
