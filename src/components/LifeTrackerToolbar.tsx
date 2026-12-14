@@ -1,5 +1,5 @@
-import * as Haptics from 'expo-haptics';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -23,7 +23,7 @@ interface Props {
 const PILL_H = 44;
 const BTN_W = PILL_H;
 const DICE_BTN_W = 40;
-const MENU_W = 280;
+const MENU_W = 250;
 const DICE_W = 372;
 const ICON_SIZE = 20;
 const DICE_ICON_SIZE = 22;
@@ -37,14 +37,14 @@ type DiceEntry = {
 };
 
 const DICE: DiceEntry[] = [
-  { label: 'd4',   sides: 4,   iconName: 'dice-d4'          },
-  { label: 'd6',   sides: 6,   iconName: 'dice-d6'          },
-  { label: 'd8',   sides: 8,   iconName: 'dice-d8'          },
-  { label: 'd10',  sides: 10,  iconName: 'dice-d10-outline' },
-  { label: 'd12',  sides: 12,  iconName: 'dice-d12'         },
-  { label: 'd20',  sides: 20,  iconName: 'dice-d20'         },
-  { label: 'd100', sides: 100, iconName: 'dice-d10'         }, // d10 pieno = dado percentuale (due facce)
-  { label: 'coin', sides: 2,   iconName: 'poker-chip'       },
+  { label: 'd4', sides: 4, iconName: 'dice-d4' },
+  { label: 'd6', sides: 6, iconName: 'dice-d6' },
+  { label: 'd8', sides: 8, iconName: 'dice-d8' },
+  { label: 'd10', sides: 10, iconName: 'dice-d10-outline' },
+  { label: 'd12', sides: 12, iconName: 'dice-d12' },
+  { label: 'd20', sides: 20, iconName: 'dice-d20' },
+  { label: 'd100', sides: 100, iconName: 'dice-d10' }, // d10 pieno = dado percentuale (due facce)
+  { label: 'coin', sides: 2, iconName: 'poker-chip' },
 ];
 
 function rollDie(sides: number): number {
@@ -175,9 +175,13 @@ export function LifeTrackerToolbar({
               <IconBtn onPress={() => doClose(onPlayerEdit)}>
                 <Ionicons name="pencil" size={ICON_SIZE} color={IC} />
               </IconBtn>
-              <IconBtn onPress={() => doClose(onUndo)} disabled={!canUndo}>
-                <Ionicons name="arrow-undo" size={ICON_SIZE} color={IC} />
-              </IconBtn>
+              {
+                /*
+                  <IconBtn onPress={() => doClose(onUndo)} disabled={!canUndo}>
+                    <Ionicons name="arrow-undo" size={ICON_SIZE} color={IC} />
+                  </IconBtn>
+                  */
+              }
               <IconBtn onPress={() => applyMode('dice')}>
                 <MaterialCommunityIcons name="dice-multiple" size={ICON_SIZE + 2} color={IC} />
               </IconBtn>

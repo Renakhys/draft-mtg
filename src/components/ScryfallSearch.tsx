@@ -21,7 +21,7 @@ export function ScryfallSearch({ onSelect, bottomPadding = 0 }: Props) {
   const { colors, spacing, radius } = useTheme();
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [results, setResults] = useState<string[]>([]);
+  const [results, setResults] = useState<Array<{ url: string; name: string }>>([]);
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<TextInput>(null);
   const autocompleteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -49,14 +49,18 @@ export function ScryfallSearch({ onSelect, bottomPadding = 0 }: Props) {
       if (!res.ok) { setResults([]); return; }
       const json = await res.json() as {
         data?: Array<{
+          name: string;
           image_uris?: { art_crop?: string };
           card_faces?: Array<{ image_uris?: { art_crop?: string } }>;
         }>;
       };
       setResults(
         (json.data ?? [])
-          .map((c) => c.image_uris?.art_crop ?? c.card_faces?.[0]?.image_uris?.art_crop)
-          .filter((u): u is string => !!u),
+          .map((c) => {
+            const url = c.image_uris?.art_crop ?? c.card_faces?.[0]?.image_uris?.art_crop;
+            return url ? { url, name: c.name } : null;
+          })
+          .filter((x): x is { url: string; name: string } => x !== null),
       );
     } catch {
       setResults([]);
@@ -184,7 +188,7 @@ export function ScryfallSearch({ onSelect, bottomPadding = 0 }: Props) {
       <FlatList
         style={{ flex: 1 }}
         data={results}
-        keyExtractor={(url) => url}
+        keyExtractor={(item, index) => `${index}-${item.url}`}
         numColumns={COLS}
         columnWrapperStyle={{ gap: GAP }}
         contentContainerStyle={{ gap: GAP, paddingHorizontal: H_PAD, paddingBottom: bottomPadding }}
@@ -197,17 +201,23 @@ export function ScryfallSearch({ onSelect, bottomPadding = 0 }: Props) {
             </ThemedText>
           ) : null
         }
-        renderItem={({ item: url }) => (
+        renderItem={({ item }) => (
           <Pressable
-            onPress={() => onSelect(url)}
-            style={({ pressed }) => ({ opacity: pressed ? 0.72 : 1 })}
+            onPress={() => onSelect(item.url)}
+            style={({ pressed }) => ({ opacity: pressed ? 0.72 : 1, width: tileSize })}
           >
             <Image
-              source={{ uri: url }}
+              source={{ uri: item.url }}
               style={{ width: tileSize, height: tileSize * 0.72, borderRadius: radius.sm }}
               contentFit="cover"
               transition={150}
             />
+            <ThemedText
+              numberOfLines={1}
+              style={{ fontSize: 10, color: colors.textMuted, marginTop: 2, textAlign: 'center' }}
+            >
+              {item.name}
+            </ThemedText>
           </Pressable>
         )}
       />

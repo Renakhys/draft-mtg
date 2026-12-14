@@ -1,8 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
+import { useKeepAwake } from 'expo-keep-awake';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
-import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -10,9 +10,8 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   TextInput,
-  View,
+  View
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -26,8 +25,8 @@ import { LifePanel } from '../components/LifePanel';
 import { LifeTrackerToolbar } from '../components/LifeTrackerToolbar';
 import { ScryfallSearch } from '../components/ScryfallSearch';
 import { ThemedText } from '../components/ThemedText';
-import { useTheme } from '../hooks/useTheme';
 import { useShakeUndo } from '../hooks/useShakeUndo';
+import { useTheme } from '../hooks/useTheme';
 import { resolveBackground, useLifeTrackerStore } from '../store/lifeTrackerStore';
 import { DEFAULT_GAME_CONFIG, GameConfig, PanelBackground, PlayerState, SecondaryCounterField } from '../types/lifeTracker';
 
@@ -395,7 +394,7 @@ export default function TrackerScreen() {
     setSpinPhase('spinning');
     setSpinHighlight(0);
 
-    const STEPS = 7;
+    const STEPS = 5;
     let cumulative = 0;
     let current: 0 | 1 = 0;
 
@@ -413,7 +412,7 @@ export default function TrackerScreen() {
         if (isLast) {
           setSpinPhase('settled');
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          const dismissT = setTimeout(() => setSpinPhase('idle'), 10000);
+          const dismissT = setTimeout(() => setSpinPhase('idle'), 2000);
           spinTimeoutsRef.current.push(dismissT);
         }
       }, cumulative);
