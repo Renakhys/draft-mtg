@@ -1,4 +1,4 @@
-import type { SecondaryCounterField } from '../types/lifeTracker';
+import type { PlayerState, SecondaryCounterField } from '../types/lifeTracker';
 
 /** MaterialCommunityIcons glyph names used by the tracker counters. */
 export type CounterIcon =
@@ -11,22 +11,25 @@ export interface CounterDef {
   icon: CounterIcon;
   /** Value at which the counter means the player has lost. */
   lethalAt?: number;
-  /** Extra line under the value, e.g. the commander tax. */
-  note?: (value: number) => string;
 }
 
 export const COUNTER_DEFS: readonly CounterDef[] = [
-  { field: 'cmdDamage', label: 'Commander damage', icon: 'sword-cross', lethalAt: 21,
-    note: () => 'Also taken from life' },
-  { field: 'commanderCasts', label: 'Commander casts', icon: 'shield-crown',
-    note: (n) => `Next cast: +${2 * n} tax` },
   { field: 'poison', label: 'Poison', icon: 'bottle-tonic-skull', lethalAt: 10 },
   { field: 'energy', label: 'Energy', icon: 'lightning-bolt' },
   { field: 'experience', label: 'Experience', icon: 'star-four-points' },
-  { field: 'rad', label: 'Rad counters', icon: 'radioactive' },
+  { field: 'rad', label: 'Rad', icon: 'radioactive' },
 ];
 
-/** True when any lethal counter has reached its threshold. */
-export function lostToCounters(player: Partial<Record<SecondaryCounterField, number>>): boolean {
-  return COUNTER_DEFS.some((d) => d.lethalAt !== undefined && (player[d.field] ?? 0) >= d.lethalAt);
+/** 21 combat damage from a single commander is a loss. */
+export const COMMANDER_LETHAL = 21;
+
+/** Highest commander damage taken from any single commander. */
+export function maxCommanderDamage(player: Pick<PlayerState, 'commanderDamage'>): number {
+  return Math.max(0, ...Object.values(player.commanderDamage ?? {}));
+}
+
+/** True when poison or damage from one commander has reached its lethal threshold. */
+export function lostToCounters(player: PlayerState): boolean {
+  const byCounter = COUNTER_DEFS.some((d) => d.lethalAt !== undefined && ((player[d.field] as number | undefined) ?? 0) >= d.lethalAt);
+  return byCounter || maxCommanderDamage(player) >= COMMANDER_LETHAL;
 }

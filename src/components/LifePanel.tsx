@@ -3,7 +3,6 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Dimensions,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -27,6 +26,9 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { COUNTER_DEFS, type CounterDef } from '../lib/trackerCounters';
 import { DeltaOverlay } from './DeltaOverlay';
+import { COMPACT_HEIGHT } from '../lib/trackerLayout';
+import { TrackerCastsPage } from './TrackerCastsPage';
+import { TrackerCommanderPage, type CommanderSource } from './TrackerCommanderPage';
 import { TrackerCounterChips } from './TrackerCounterChips';
 import { TrackerCounterPage } from './TrackerCounterPage';
 import { TrackerManaPage } from './TrackerManaPage';
@@ -35,15 +37,15 @@ import { TrackerRingPage } from './TrackerRingPage';
 import { TrackerSettingsPage } from './TrackerSettingsPage';
 import { ThemedText } from './ThemedText';
 
-const SCREEN_W = Dimensions.get('window').width;
-
 // ── Carousel types ────────────────────────────────────────────────────────────
 type CarouselPage =
   | { kind: 'mana' }
   | { kind: 'ring' }
   | { kind: 'monarch' }
   | { kind: 'counter'; meta: CounterDef }
-  | { kind: 'settings' };
+  | { kind: 'settings' }
+  | { kind: 'cmdDamage' }
+  | { kind: 'casts' };
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 interface Props {
@@ -68,6 +70,14 @@ interface Props {
   onReleaseMonarch: () => void;
   // ring
   onSetRingLevel: (level: number) => void;
+  /** Panel size as the player reads it (the seat may be rotated). */
+  width: number;
+  height: number;
+  /** Commander games only: every opponent commander this player can take damage from. */
+  commanderSources?: CommanderSource[];
+  onCommanderDamage?: (sourceKey: string, delta: number) => void;
+  casts?: number[];
+  onCommanderCast?: (commanderIndex: number, delta: number) => void;
 }
 
 // ── PanelBg ───────────────────────────────────────────────────────────────────
@@ -84,8 +94,11 @@ export function LifePanel({
   enabledCounters, onToggleCounter, ringEnabled, onToggleRing,
   monarchEnabled, onToggleMonarch,
   monarchId, onClaimMonarch, onReleaseMonarch, onSetRingLevel,
+  width, height, commanderSources, onCommanderDamage, casts, onCommanderCast,
 }: Props) {
-  const { typography, counterColor, medal } = useTheme();
+  const compact = height < COMPACT_HEIGHT;
+  const isCommander = commanderSources !== undefined;
+  const { typography, counterColor, medal, onArt } = useTheme();
   const [pendingDelta, setPendingDelta] = useState<number | null>(null);
   const [counterPage, setCounterPage] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
@@ -93,12 +106,13 @@ export function LifePanel({
 
   // ── Real pages ────────────────────────────────────────────────────────────
   const realPages = useMemo<CarouselPage[]>(() => [
+    ...(isCommander ? [{ kind: 'cmdDamage' as const }, { kind: 'casts' as const }] : []),
     { kind: 'mana' },
     ...(ringEnabled ? [{ kind: 'ring' as const }] : []),
     ...(monarchEnabled ? [{ kind: 'monarch' as const }] : []),
     ...COUNTER_DEFS.filter(c => enabledCounters.has(c.field)).map(c => ({ kind: 'counter' as const, meta: c })),
     { kind: 'settings' },
-  ], [enabledCounters, ringEnabled, monarchEnabled]);
+  ], [enabledCounters, ringEnabled, monarchEnabled, isCommander]);
 
   // ── Extended pages for loop [clone_last, ...real, clone_first] ───────────
   const extendedPages = useMemo<CarouselPage[]>(() => {
@@ -112,7 +126,7 @@ export function LifePanel({
     if (showCounterOverlay) {
       setCounterPage(0);
       prevPagesLengthRef.current = realPages.length;
-      scrollRef.current?.scrollTo({ x: LOOP_OFFSET * SCREEN_W, animated: false });
+      scrollRef.current?.scrollTo({ x: LOOP_OFFSET * width, animated: false });
     }
   }, [showCounterOverlay]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -123,17 +137,17 @@ export function LifePanel({
     if (prev === null || !showCounterOverlay || prev === realPages.length) return;
     const settingsRealIdx = realPages.length - 1;
     setCounterPage(settingsRealIdx);
-    scrollRef.current?.scrollTo({ x: (settingsRealIdx + LOOP_OFFSET) * SCREEN_W, animated: false });
+    scrollRef.current?.scrollTo({ x: (settingsRealIdx + LOOP_OFFSET) * width, animated: false });
   }, [realPages.length, showCounterOverlay]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Loop handler
   const handleMomentumEnd = (x: number) => {
-    const rawIdx = Math.round(x / SCREEN_W);
+    const rawIdx = Math.round(x / width);
     if (rawIdx === 0 && realPages.length > 1) {
-      scrollRef.current?.scrollTo({ x: realPages.length * SCREEN_W, animated: false });
+      scrollRef.current?.scrollTo({ x: realPages.length * width, animated: false });
       setCounterPage(realPages.length - 1);
     } else if (rawIdx === extendedPages.length - 1 && realPages.length > 1) {
-      scrollRef.current?.scrollTo({ x: LOOP_OFFSET * SCREEN_W, animated: false });
+      scrollRef.current?.scrollTo({ x: LOOP_OFFSET * width, animated: false });
       setCounterPage(0);
     } else {
       setCounterPage(rawIdx - LOOP_OFFSET);
@@ -232,14 +246,14 @@ export function LifePanel({
       {/* 5. Life */}
       {!showCounterOverlay && (
         <View style={styles.lifeContainer} pointerEvents="none">
-          <Text style={[styles.lifeText, { color: isDead ? '#E74C3C' : '#FAFAFA' }]}>{player.life}</Text>
+          <Text style={[styles.lifeText, { color: isDead ? counterColor.danger : onArt.text }, compact && { fontSize: 80 }]}>{player.life}</Text>
         </View>
       )}
 
       {/* 5b. Active counters at a glance */}
       {!showCounterOverlay && (
         <View style={styles.chips} pointerEvents="none">
-          <TrackerCounterChips player={player} enabled={enabledCounters} ringEnabled={ringEnabled} />
+          <TrackerCounterChips player={player} enabled={enabledCounters} ringEnabled={ringEnabled} commander={isCommander} />
         </View>
       )}
 
@@ -255,26 +269,33 @@ export function LifePanel({
       {showCounterOverlay && (
         <View style={[StyleSheet.absoluteFill, styles.overlay]}>
           <ScrollView ref={scrollRef} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
-            style={styles.scroll} scrollEventThrottle={16}
+            style={{ width, flex: 1 }} scrollEventThrottle={16}
             onMomentumScrollEnd={e => handleMomentumEnd(e.nativeEvent.contentOffset.x)}>
             {extendedPages.map((page, idx) => (
-              <View key={idx} style={styles.page}>
+              <View key={idx} style={{ width, flex: 1 }}>
+                {page.kind === 'cmdDamage' && commanderSources && (
+                  <TrackerCommanderPage sources={commanderSources} damage={player.commanderDamage ?? {}}
+                    onDelta={(k, d) => onCommanderDamage?.(k, d)} compact={compact} />
+                )}
+                {page.kind === 'casts' && (
+                  <TrackerCastsPage casts={casts ?? [0]} onDelta={(i, d) => onCommanderCast?.(i, d)} compact={compact} />
+                )}
                 {page.kind === 'mana' && (
-                  <TrackerManaPage
+                  <TrackerManaPage width={width} compact={compact}
                     values={{ manaW: player.manaW, manaU: player.manaU, manaB: player.manaB, manaR: player.manaR, manaG: player.manaG, manaC: player.manaC }}
                     onDelta={(f, d) => onCounterDelta(f, d)} />
                 )}
-                {page.kind === 'ring' && <TrackerRingPage level={ringLevel} onSetLevel={onSetRingLevel} />}
+                {page.kind === 'ring' && <TrackerRingPage level={ringLevel} onSetLevel={onSetRingLevel} compact={compact} />}
                 {page.kind === 'monarch' && (
                   <TrackerMonarchPage isMonarch={monarchId === playerIndex} otherIsMonarch={monarchId !== null && monarchId !== playerIndex}
-                    onClaim={onClaimMonarch} onRelease={onReleaseMonarch} />
+                    onClaim={onClaimMonarch} onRelease={onReleaseMonarch} compact={compact} />
                 )}
                 {page.kind === 'counter' && (
                   <TrackerCounterPage def={page.meta} value={(player[page.meta.field] as number | undefined) ?? 0}
-                    onDelta={d => onCounterDelta(page.meta.field, d)} />
+                    onDelta={d => onCounterDelta(page.meta.field, d)} compact={compact} />
                 )}
                 {page.kind === 'settings' && (
-                  <TrackerSettingsPage
+                  <TrackerSettingsPage width={width} compact={compact}
                     enabledCounters={enabledCounters} onToggle={onToggleCounter}
                     ringEnabled={ringEnabled} onToggleRing={onToggleRing}
                     monarchEnabled={monarchEnabled} onToggleMonarch={onToggleMonarch} />
@@ -332,8 +353,6 @@ const styles = StyleSheet.create({
   chips: { position: 'absolute', bottom: 40, left: 16, right: 16 },
   nameRow: { position: 'absolute', bottom: 10, left: 0, right: 0, alignItems: 'center' },
   overlay: { backgroundColor: 'rgba(10,10,15,0.82)', flexDirection: 'column' },
-  scroll: { width: SCREEN_W, flex: 1 },
-  page: { width: SCREEN_W, flex: 1 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 7, paddingTop: 10, paddingBottom: 36, alignItems: 'center' },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF30' },
   dotActive: { width: 18, backgroundColor: '#FFFFFFCC' },

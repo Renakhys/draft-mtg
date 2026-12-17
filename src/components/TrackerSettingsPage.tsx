@@ -1,6 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 import { alpha } from '../lib/color';
 import { COUNTER_DEFS, type CounterIcon } from '../lib/trackerCounters';
@@ -14,14 +14,19 @@ interface Props {
   onToggleRing: () => void;
   monarchEnabled: boolean;
   onToggleMonarch: () => void;
+  /** Panel width as the player reads it. */
+  width: number;
+  /** Compact panels: 3 columns, no check mark. */
+  compact?: boolean;
 }
 
 /** Choose which trackers appear in this player's carousel: a 2-column grid of toggle tiles. */
 export function TrackerSettingsPage(p: Props) {
   const { spacing, typography, onArt, counterColor, medal } = useTheme();
-  const { width } = useWindowDimensions();
+  const cols = p.compact ? 3 : 2;
   const gap = spacing['2'];
-  const tileW = Math.floor((width - spacing['6'] * 2 - gap) / 2);
+  const pad = p.compact ? spacing['10'] : spacing['6']; // compact: clear the centre toolbar
+  const tileW = Math.floor((p.width - pad * 2 - gap * (cols - 1)) / cols);
 
   const tiles: { key: string; icon: CounterIcon | 'ring' | 'crown'; label: string; color: string; on: boolean; onPress: () => void; note?: string }[] = [
     ...COUNTER_DEFS.map((d) => ({
@@ -33,19 +38,19 @@ export function TrackerSettingsPage(p: Props) {
   ];
 
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing['3'] }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: p.compact ? spacing['2'] : spacing['3'] }}>
       <ThemedText style={{ fontSize: typography.size.xs, fontWeight: typography.weight.extrabold, letterSpacing: 3, color: alpha(onArt.text, 0.6) }}>
         TRACKERS
       </ThemedText>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap, paddingHorizontal: spacing['6'] }}>
-        {tiles.map(({ key, ...t }) => <Tile key={key} {...t} width={tileW} />)}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap, paddingHorizontal: pad }}>
+        {tiles.map(({ key, ...t }) => <Tile key={key} {...t} width={tileW} compact={p.compact} />)}
       </View>
     </View>
   );
 }
 
-function Tile({ icon, label, color, on, onPress, note, width }: {
-  icon: CounterIcon | 'ring' | 'crown'; label: string; color: string; on: boolean; onPress: () => void; note?: string; width: number;
+function Tile({ icon, label, color, on, onPress, note, width, compact }: {
+  icon: CounterIcon | 'ring' | 'crown'; label: string; color: string; on: boolean; onPress: () => void; note?: string; width: number; compact?: boolean;
 }) {
   const { spacing, radius, typography, onArt, size } = useTheme();
   return (
@@ -56,7 +61,7 @@ function Tile({ icon, label, color, on, onPress, note, width }: {
       accessibilityLabel={label}
       style={({ pressed }) => ({
         width,
-        minHeight: 48,
+        minHeight: compact ? 44 : 48,
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing['2'],
@@ -82,12 +87,12 @@ function Tile({ icon, label, color, on, onPress, note, width }: {
         <MaterialCommunityIcons name={icon} size={typography.size.md} color={on ? color : alpha(onArt.text, 0.4)} />
       </View>
       <View style={{ flex: 1 }}>
-        <ThemedText numberOfLines={2} style={{ fontSize: typography.size.sm, lineHeight: 16, fontWeight: typography.weight.semibold, color: on ? onArt.text : alpha(onArt.text, 0.55) }}>
+        <ThemedText numberOfLines={compact ? 1 : 2} style={{ fontSize: compact ? typography.size.xs : typography.size.sm, lineHeight: 16, fontWeight: typography.weight.semibold, color: on ? onArt.text : alpha(onArt.text, 0.55) }}>
           {label}
         </ThemedText>
-        {note && <ThemedText style={{ fontSize: typography.size.xs, lineHeight: 14, color: alpha(onArt.text, 0.4) }}>{note}</ThemedText>}
+        {note && !compact && <ThemedText style={{ fontSize: typography.size.xs, lineHeight: 14, color: alpha(onArt.text, 0.4) }}>{note}</ThemedText>}
       </View>
-      <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={typography.size.lg} color={on ? color : alpha(onArt.text, 0.25)} />
+      {!compact && <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={typography.size.lg} color={on ? color : alpha(onArt.text, 0.25)} />}
     </Pressable>
   );
 }

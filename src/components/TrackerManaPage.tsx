@@ -1,4 +1,4 @@
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useHoldRepeat } from '../hooks/useHoldRepeat';
 import { useTheme } from '../hooks/useTheme';
 import { alpha } from '../lib/color';
@@ -10,32 +10,38 @@ const SLOTS = ['W', 'U', 'B', 'R', 'G', 'C'] as const;
 interface Props {
   values: Record<ManaField, number>;
   onDelta: (field: ManaField, delta: number) => void;
+  /** Panel width as the player reads it. */
+  width: number;
+  /** Compact panels: one row of six. */
+  compact?: boolean;
 }
 
 /** Mana pool: 3×2 tiles tinted with their colour; top half of a tile adds, bottom half removes. */
-export function TrackerManaPage({ values, onDelta }: Props) {
+export function TrackerManaPage({ values, onDelta, width, compact }: Props) {
   const { spacing, typography, onArt } = useTheme();
-  const { width } = useWindowDimensions();
-  const gap = spacing['3'];
-  const tileW = Math.floor((width - spacing['6'] * 2 - gap * 2) / 3);
+  const perRow = compact ? 6 : 3;
+  const gap = compact ? spacing['2'] : spacing['3'];
+  const pad = compact ? spacing['10'] : spacing['6']; // compact: clear the centre toolbar
+  const tileW = Math.floor((width - pad * 2 - gap * (perRow - 1)) / perRow);
 
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing['4'] }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: compact ? spacing['2'] : spacing['4'] }}>
       <ThemedText style={{ fontSize: typography.size.xs, fontWeight: typography.weight.extrabold, letterSpacing: 3, color: alpha(onArt.text, 0.6) }}>
         MANA POOL
       </ThemedText>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap, paddingHorizontal: spacing['6'] }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap, paddingHorizontal: pad }}>
         {SLOTS.map((c) => (
-          <ManaTile key={c} symbol={c} width={tileW} value={values[`mana${c}`] ?? 0} onDelta={(d) => onDelta(`mana${c}`, d)} />
+          <ManaTile key={c} symbol={c} width={tileW} compact={compact} value={values[`mana${c}`] ?? 0} onDelta={(d) => onDelta(`mana${c}`, d)} />
         ))}
       </View>
     </View>
   );
 }
 
-function ManaTile({ symbol, width, value, onDelta }: {
+function ManaTile({ symbol, width, value, onDelta, compact }: {
   symbol: (typeof SLOTS)[number];
   width: number;
+  compact?: boolean;
   value: number;
   onDelta: (d: number) => void;
 }) {
@@ -60,7 +66,7 @@ function ManaTile({ symbol, width, value, onDelta }: {
     <View
       style={{
         width,
-        height: 96,
+        height: compact ? 92 : 96,
         borderRadius: radius.lg,
         borderCurve: 'continuous',
         overflow: 'hidden',
@@ -73,7 +79,7 @@ function ManaTile({ symbol, width, value, onDelta }: {
       {half(-1)}
       <View
         pointerEvents="none"
-        style={{ position: 'absolute', inset: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing['3'] }}
+        style={{ position: 'absolute', inset: 0, flexDirection: compact ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: compact ? spacing['1'] : spacing['3'] }}
       >
         <View
           style={{
@@ -91,7 +97,7 @@ function ManaTile({ symbol, width, value, onDelta }: {
         </View>
         <Text
           style={{
-            fontSize: typography.size['3xl'],
+            fontSize: compact ? typography.size['2xl'] : typography.size['3xl'],
             fontWeight: typography.weight.extrabold,
             color: active ? onArt.text : alpha(onArt.text, 0.4),
             fontVariant: ['tabular-nums'],

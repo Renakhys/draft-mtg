@@ -15,16 +15,20 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LifePanel } from '../components/LifePanel';
 import { FirstPlayerPicker } from '../components/FirstPlayerPicker';
+import { NewGameSetup } from '../components/NewGameSetup';
+import { TrackerSeat } from '../components/TrackerSeat';
+import type { CommanderSource } from '../components/TrackerCommanderPage';
+import { alpha } from '../lib/color';
 import { lostToCounters } from '../lib/trackerCounters';
+import { seatLayout } from '../lib/trackerLayout';
 import { LifeTrackerToolbar } from '../components/LifeTrackerToolbar';
 import { ScryfallSearch } from '../components/ScryfallSearch';
 import { ThemedText } from '../components/ThemedText';
 import { useShakeUndo } from '../hooks/useShakeUndo';
 import { useTheme } from '../hooks/useTheme';
-import { resolveBackground, useLifeTrackerStore } from '../store/lifeTrackerStore';
-import { DEFAULT_GAME_CONFIG, GameConfig, PanelBackground, PlayerState, SecondaryCounterField } from '../types/lifeTracker';
+import { castsOf, commanderKey, resolveBackground, useLifeTrackerStore, type NewGameSetup as NewGameSetupValue } from '../store/lifeTrackerStore';
+import { DEFAULT_GAME_CONFIG, PanelBackground, PlayerState, SecondaryCounterField } from '../types/lifeTracker';
 
-const LIFE_PRESETS = [20, 30, 40] as const;
 const CRITICAL_THRESHOLD = 5;
 
 function formatTimer(ms: number): string {
@@ -32,6 +36,21 @@ function formatTimer(ms: number): string {
   const m = Math.floor(totalSec / 60).toString().padStart(2, '0');
   const s = (totalSec % 60).toString().padStart(2, '0');
   return `${m}:${s}`;
+}
+
+/** Every commander of every other player, as damage sources for player `target`. */
+function commanderSourcesFor(players: PlayerState[], target: number): CommanderSource[] {
+  return players.flatMap((p, j) => {
+    if (j === target) return [];
+    const n = p.commanders ?? 1;
+    return Array.from({ length: n }, (_, c) => ({
+      key: commanderKey(j, c),
+      playerName: p.name,
+      background: p.background,
+      commanderIndex: c,
+      partners: n > 1,
+    }));
+  });
 }
 
 // ─── Confirm modal ───────────────────────────────────────────────────────────
@@ -177,107 +196,6 @@ function PlayerEditModal({
   );
 }
 
-// ─── Config modal ────────────────────────────────────────────────────────────
-
-function ConfigModal({ onStart }: { onStart: (config: GameConfig) => void }) {
-  const { colors, spacing, radius, typography } = useTheme();
-  const [life, setLife] = useState(20);
-  const [customLife, setCustomLife] = useState('');
-  const [useCustom, setUseCustom] = useState(false);
-
-  const effectiveLife = useCustom ? parseInt(customLife, 10) || 20 : life;
-
-  return (
-    <View style={[styles.configOverlay, { backgroundColor: '#0A0A0FEE' }]}>
-      <View
-        style={[
-          styles.configCard,
-          { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius['2xl'] },
-        ]}
-      >
-        <ThemedText style={{ fontSize: typography.size['2xl'], fontWeight: typography.weight.bold, marginBottom: spacing['6'] }}>
-          New game
-        </ThemedText>
-
-        <ThemedText style={{ color: colors.textMuted, marginBottom: spacing['3'] }}>
-          Starting life points
-        </ThemedText>
-
-        <View style={{ flexDirection: 'row', gap: spacing['2'], marginBottom: spacing['4'] }}>
-          {LIFE_PRESETS.map(preset => (
-            <Pressable
-              key={preset}
-              onPress={() => { setLife(preset); setUseCustom(false); }}
-              style={[
-                styles.presetBtn,
-                {
-                  borderColor: !useCustom && life === preset ? colors.accent : colors.border,
-                  backgroundColor: !useCustom && life === preset ? colors.accent + '20' : 'transparent',
-                  borderRadius: radius.lg,
-                },
-              ]}
-            >
-              <ThemedText style={{
-                fontWeight: typography.weight.bold,
-                color: !useCustom && life === preset ? colors.accent : colors.text,
-              }}>
-                {preset}
-              </ThemedText>
-            </Pressable>
-          ))}
-          <Pressable
-            onPress={() => setUseCustom(true)}
-            style={[
-              styles.presetBtn,
-              {
-                borderColor: useCustom ? colors.accent : colors.border,
-                backgroundColor: useCustom ? colors.accent + '20' : 'transparent',
-                borderRadius: radius.lg,
-              },
-            ]}
-          >
-            <ThemedText style={{ fontWeight: typography.weight.bold, color: useCustom ? colors.accent : colors.textMuted }}>
-              ?
-            </ThemedText>
-          </Pressable>
-        </View>
-
-        {useCustom && (
-          <TextInput
-            value={customLife}
-            onChangeText={setCustomLife}
-            keyboardType="number-pad"
-            placeholder="es. 25"
-            placeholderTextColor={colors.textMuted}
-            style={{
-              borderWidth: 1,
-              borderColor: colors.accent,
-              borderRadius: radius.md,
-              paddingHorizontal: spacing['4'],
-              paddingVertical: spacing['2'],
-              color: colors.text,
-              fontSize: typography.size.lg,
-              marginBottom: spacing['4'],
-              textAlign: 'center',
-            }}
-            autoFocus
-          />
-        )}
-
-        <Pressable
-          onPress={() => onStart({ ...DEFAULT_GAME_CONFIG, startingLife: effectiveLife })}
-          style={[styles.startBtn, { backgroundColor: colors.accent, borderRadius: radius.lg }]}
-        >
-          <ThemedText style={{ color: '#0A0A0F', fontWeight: typography.weight.extrabold, fontSize: typography.size.lg }}>
-            Start
-          </ThemedText>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
-
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
 export default function TrackerScreen() {
@@ -290,11 +208,13 @@ export default function TrackerScreen() {
     p2Colors?: string;
   }>();
   useKeepAwake();
+  const { colors, spacing, radius, onArt } = useTheme();
 
   const session = useLifeTrackerStore(s => s.session);
-  const startSession = useLifeTrackerStore(s => s.startSession);
+  const newGame = useLifeTrackerStore(s => s.newGame);
+  const applyCommanderDamage = useLifeTrackerStore(s => s.applyCommanderDamage);
+  const applyCommanderCast = useLifeTrackerStore(s => s.applyCommanderCast);
   const startSessionWithPlayers = useLifeTrackerStore(s => s.startSessionWithPlayers);
-  const resetSession = useLifeTrackerStore(s => s.resetSession);
   const applyDelta = useLifeTrackerStore(s => s.applyDelta);
   const undo = useLifeTrackerStore(s => s.undo);
   const setBackground = useLifeTrackerStore(s => s.setBackground);
@@ -310,11 +230,12 @@ export default function TrackerScreen() {
   const setRingEnabled = useLifeTrackerStore(s => s.setRingEnabled);
   const setMonarchEnabled = useLifeTrackerStore(s => s.setMonarchEnabled);
 
-  // Arrays from store → Sets for LifePanel (which uses .has())
-  const enabledCounters: [Set<SecondaryCounterField>, Set<SecondaryCounterField>] = [
-    new Set(enabledCountersRaw[0]),
-    new Set(enabledCountersRaw[1]),
-  ];
+  // Arrays from store → Sets for LifePanel (which uses .has()); one per seat
+  const enabledCounters: Set<SecondaryCounterField>[] = [0, 1, 2, 3].map((i) => new Set(enabledCountersRaw[i] ?? []));
+
+  // Screen size, measured: seats are laid out in absolute coordinates
+  const [screen, setScreen] = useState<{ w: number; h: number } | null>(null);
+  const [showSetup, setShowSetup] = useState(false);
 
   const [showConfig, setShowConfig] = useState(false);
   const [toolbarExpanded, setToolbarExpanded] = useState(false);
@@ -328,9 +249,9 @@ export default function TrackerScreen() {
 
   // ── First player roulette ──────────────────────────────────────────────────
   // spinKey remounts the overlay so a new reset restarts it from scratch
-  const [spin, setSpin] = useState<{ key: number; chosen: 0 | 1 } | null>(null);
-  const startFirstPlayerSpin = () =>
-    setSpin((prev) => ({ key: (prev?.key ?? 0) + 1, chosen: Math.random() < 0.5 ? 0 : 1 }));
+  const [spin, setSpin] = useState<{ key: number; chosen: number } | null>(null);
+  const startFirstPlayerSpin = (players = useLifeTrackerStore.getState().session?.players.length ?? 2) =>
+    setSpin((prev) => ({ key: (prev?.key ?? 0) + 1, chosen: Math.floor(Math.random() * players) }));
 
   // Timer start
   useEffect(() => {
@@ -373,19 +294,21 @@ export default function TrackerScreen() {
     if (!session && !params.p1) setShowConfig(true);
   }, [session]);
 
-  const handleConfigStart = (config: GameConfig) => {
-    startSession(config);
+  const handleNewGame = (setup: NewGameSetupValue) => {
+    newGame(setup);
     setShowConfig(false);
-    startFirstPlayerSpin();
+    setShowSetup(false);
+    startFirstPlayerSpin(setup.config.playerCount);
   };
 
-  const handleReset = () => {
-    setConfirmConfig({
-      title: 'Restart',
-      body: 'Reset the game with the same configuration?',
-      confirmLabel: 'Restart',
-      onConfirm: () => { resetSession(); startFirstPlayerSpin(); },
-    });
+  // Reset opens the setup, pre-filled with the current game (players, format, partners)
+  const handleReset = () => setShowSetup(true);
+  const setupInitial = {
+    playerCount: session?.config.playerCount ?? session?.players.length ?? 2,
+    mode: session?.config.mode ?? DEFAULT_GAME_CONFIG.mode,
+    startingLife: session?.config.startingLife ?? DEFAULT_GAME_CONFIG.startingLife,
+    commanders: session?.players.map((p) => p.commanders ?? 1) ?? [],
+    names: session?.players.map((p) => p.name) ?? [],
   };
 
   const timerLabel = formatTimer(session?.elapsedMs ?? 0);
@@ -393,10 +316,16 @@ export default function TrackerScreen() {
 
   useShakeUndo(undo, !!session);
 
-  if (!session && !showConfig) return <View style={{ flex: 1, backgroundColor: '#0A0A0F' }} />;
+  if (!session && !showConfig) return <View style={{ flex: 1, backgroundColor: onArt.scrim }} />;
+
+  const seats = screen ? seatLayout(session?.players.length ?? 2, screen.w, screen.h) : [];
+  const isCommander = session?.config.mode === 'commander';
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#0A0A0F' }}>
+    <View
+      style={{ flex: 1, backgroundColor: onArt.scrim }}
+      onLayout={(e) => setScreen({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+    >
       {/* Confirm modal — outside session block, works on open too */}
       {confirmConfig && (
         <ConfirmModal
@@ -409,57 +338,54 @@ export default function TrackerScreen() {
         />
       )}
 
-      {showConfig ? (
-        <SafeAreaView style={{ flex: 1 }}>
-          <ConfigModal onStart={handleConfigStart} />
-        </SafeAreaView>
-      ) : session ? (
-        <>
-          {/* Player 2 panel — rotated 180° */}
-          <View style={[styles.panel, { transform: [{ rotate: '180deg' }] }]}>
-            <LifePanel
-              player={session.players[1]}
-              playerIndex={1}
-              onDelta={d => applyDelta(1, d, 'life')}
-              onCounterDelta={(field, d) => applyDelta(1, d, field)}
-              isCritical={session.players[1].life <= CRITICAL_THRESHOLD && session.players[1].life > 0}
-              isDead={session.players[1].life <= 0 || lostToCounters(session.players[1])}
-              showCounterOverlay={toolbarExpanded}
-              enabledCounters={enabledCounters[1]}
-              onToggleCounter={f => toggleEnabledCounter(1, f)}
-              ringEnabled={ringEnabled[1]}
-              onToggleRing={() => setRingEnabled(1, !ringEnabled[1])}
-              monarchEnabled={monarchEnabled}
-              onToggleMonarch={toggleMonarch}
-              monarchId={session.monarchId ?? null}
-              onSetRingLevel={level => setRingLevel(1, level)}
-              onClaimMonarch={() => claimMonarch(1)}
-              onReleaseMonarch={releaseMonarch}
-            />
+      {showSetup && session && (
+        <Modal visible transparent statusBarTranslucent animationType="slide" onRequestClose={() => setShowSetup(false)}>
+          <Pressable style={{ flex: 1, backgroundColor: alpha(onArt.scrim, 0.6) }} onPress={() => setShowSetup(false)} />
+          <View style={{ maxHeight: '88%', padding: spacing['6'], paddingBottom: spacing['8'], backgroundColor: colors.background, borderTopLeftRadius: radius['2xl'], borderTopRightRadius: radius['2xl'] }}>
+            <NewGameSetup initial={setupInitial} onStart={handleNewGame} onCancel={() => setShowSetup(false)} />
           </View>
+        </Modal>
+      )}
 
-          {/* Player 1 panel */}
-          <View style={styles.panel}>
-            <LifePanel
-              player={session.players[0]}
-              playerIndex={0}
-              onDelta={d => applyDelta(0, d, 'life')}
-              onCounterDelta={(field, d) => applyDelta(0, d, field)}
-              isCritical={session.players[0].life <= CRITICAL_THRESHOLD && session.players[0].life > 0}
-              isDead={session.players[0].life <= 0 || lostToCounters(session.players[0])}
-              showCounterOverlay={toolbarExpanded}
-              enabledCounters={enabledCounters[0]}
-              onToggleCounter={f => toggleEnabledCounter(0, f)}
-              ringEnabled={ringEnabled[0]}
-              onToggleRing={() => setRingEnabled(0, !ringEnabled[0])}
-              monarchEnabled={monarchEnabled}
-              onToggleMonarch={toggleMonarch}
-              monarchId={session.monarchId ?? null}
-              onSetRingLevel={level => setRingLevel(0, level)}
-              onClaimMonarch={() => claimMonarch(0)}
-              onReleaseMonarch={releaseMonarch}
-            />
-          </View>
+      {showConfig ? (
+        <SafeAreaView style={{ flex: 1, padding: spacing['6'], backgroundColor: colors.background }}>
+          <NewGameSetup initial={setupInitial} onStart={handleNewGame} />
+        </SafeAreaView>
+      ) : session && screen ? (
+        <>
+          {seats.map((seat, i) => {
+            const player = session.players[i];
+            if (!player) return null;
+            return (
+              <TrackerSeat key={i} seat={seat}>
+                <LifePanel
+                  width={seat.innerWidth}
+                  height={seat.innerHeight}
+                  player={player}
+                  playerIndex={i}
+                  onDelta={d => applyDelta(i, d, 'life')}
+                  onCounterDelta={(field, d) => applyDelta(i, d, field)}
+                  isCritical={player.life <= CRITICAL_THRESHOLD && player.life > 0}
+                  isDead={player.life <= 0 || lostToCounters(player)}
+                  showCounterOverlay={toolbarExpanded}
+                  enabledCounters={enabledCounters[i]}
+                  onToggleCounter={f => toggleEnabledCounter(i, f)}
+                  ringEnabled={ringEnabled[i] ?? false}
+                  onToggleRing={() => setRingEnabled(i, !ringEnabled[i])}
+                  monarchEnabled={monarchEnabled}
+                  onToggleMonarch={toggleMonarch}
+                  monarchId={session.monarchId ?? null}
+                  onSetRingLevel={level => setRingLevel(i, level)}
+                  onClaimMonarch={() => claimMonarch(i)}
+                  onReleaseMonarch={releaseMonarch}
+                  commanderSources={isCommander ? commanderSourcesFor(session.players, i) : undefined}
+                  onCommanderDamage={(key, d) => applyCommanderDamage(i, key, d)}
+                  casts={castsOf(player)}
+                  onCommanderCast={(c, d) => applyCommanderCast(i, c, d)}
+                />
+              </TrackerSeat>
+            );
+          })}
 
           {/* Center toolbar */}
           <LifeTrackerToolbar
@@ -487,7 +413,8 @@ export default function TrackerScreen() {
             <FirstPlayerPicker
               key={spin.key}
               chosen={spin.chosen}
-              names={[session.players[0].name, session.players[1].name]}
+              names={session.players.map((p) => p.name)}
+              seats={seats}
               onDone={() => setSpin(null)}
             />
           )}

@@ -3,10 +3,7 @@ export type PanelBackground =
   | { type: 'gradient'; colors: [string, string] }
   | { type: 'scryfall'; uri: string };
 
-export type SecondaryCounterField =
-  | 'poison' | 'energy' | 'experience' | 'rad'
-  | 'cmdDamage'       // combat damage taken from the opponent's commander (21 = loss)
-  | 'commanderCasts'; // times this player's commander was cast (tax = 2 × casts)
+export type SecondaryCounterField = 'poison' | 'energy' | 'experience' | 'rad';
 
 export type ManaField = 'manaW' | 'manaU' | 'manaB' | 'manaR' | 'manaG' | 'manaC';
 
@@ -15,8 +12,10 @@ export type CounterField = 'life' | SecondaryCounterField | ManaField;
 export interface LifeEvent {
   playerId: number;
   delta: number;
-  field: CounterField;
+  field: CounterField | 'cmdDamage' | 'commanderCasts';
   timestamp: number;
+  /** cmdDamage: source commander key ("<player>:<commander>"); commanderCasts: own commander index. */
+  key?: string;
   /** Life change applied together with this event (commander damage also costs life). */
   lifeDelta?: number;
 }
@@ -28,8 +27,10 @@ export interface PlayerState {
   energy: number;
   experience: number;
   rad: number;
-  cmdDamage: number;
-  commanderCasts: number;
+  /** Number of commanders (1, or 2 with partner). Only meaningful in commander games. */
+  commanders?: number;
+  /** Times each of this player's commanders was cast (tax = 2 × casts). */
+  commanderCasts?: number[];
   manaW: number;
   manaU: number;
   manaB: number;
@@ -37,6 +38,7 @@ export interface PlayerState {
   manaG: number;
   manaC: number;
   ringLevel: number; // 0-4: Ring Tempts You level
+  /** Commander damage taken, per source commander: key "<playerIndex>:<commanderIndex>". */
   commanderDamage: Record<string, number>;
   background: PanelBackground;
 }

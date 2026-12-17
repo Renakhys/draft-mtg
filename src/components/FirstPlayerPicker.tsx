@@ -17,29 +17,34 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../hooks/useTheme';
 import { alpha } from '../lib/color';
+import type { Seat } from '../lib/trackerLayout';
 import { ResultBanner } from './ResultBanner';
+import { TrackerSeat } from './TrackerSeat';
 import { ThemedText } from './ThemedText';
 
-/** 0 = bottom player, 1 = top player (rotated 180°). */
-type Side = 0 | 1;
-
 interface Props {
-  chosen: Side;
-  names: [string, string];
+  /** Index of the player who goes first. */
+  chosen: number;
+  names: string[];
+  /** Where each player sits, in clockwise order (the light follows it). */
+  seats: Seat[];
   onDone: () => void;
 }
 
-const JUMPS = 12;          // light jumps before stopping (even → starts and ends on the same parity)
+const MIN_JUMPS = 12;      // light jumps before stopping
 const SPIN_MS = 2600;      // total roulette time, decelerating
 const HOLD_MS = 2600;      // winner shown before fading out (tap to close earlier)
 const DIM = 0.62;          // darkness of the non-highlighted half
 
 /**
- * "Who goes first" roulette over the two-player tracker: a gold light jumps
- * between the halves, slows down and stops on `chosen`, then a badge pops in.
- * Runs on the UI thread; tap anywhere to skip.
+ * "Who goes first" roulette over the tracker: a gold light goes around the table,
+ * slows down and stops on `chosen`, then the FIRST PLAYER banner appears there.
+ * Runs on the UI thread; tap to close once revealed.
  */
-export function FirstPlayerPicker({ chosen, names, onDone }: Props) {
+export function FirstPlayerPicker({ chosen, names, seats, onDone }: Props) {
+  const n = seats.length;
+  // whole laps, so the light always starts from seat 0
+  const jumps = Math.ceil(MIN_JUMPS / n) * n;
   const { medal, motion } = useTheme();
   const progress = useSharedValue(0);
   const fade = useSharedValue(1);
@@ -60,10 +65,10 @@ export function FirstPlayerPicker({ chosen, names, onDone }: Props) {
   };
 
   useEffect(() => {
-    // floor(progress) % 2 is the lit side. Stop half a step past the last jump: with
+    // floor(progress) % n is the lit seat. Stop half a step past the last jump: with
     // ease-out, ending exactly on an integer would land on the winner only at the final
-    // frame, so the light would slow down on the loser and then flip at the reveal.
-    progress.value = withTiming(JUMPS + chosen + 0.5, { duration: SPIN_MS, easing: Easing.out(Easing.cubic) }, (done) => {
+    // frame, so the light would slow down on someone else and then flip at the reveal.
+    progress.value = withTiming(jumps + chosen + 0.5, { duration: SPIN_MS, easing: Easing.out(Easing.cubic) }, (done) => {
       if (done) runOnJS(reveal)();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per mount (the parent remounts with a new key)
@@ -88,9 +93,11 @@ export function FirstPlayerPicker({ chosen, names, onDone }: Props) {
         accessibilityRole="button"
         accessibilityLabel={revealed ? `${names[chosen]} goes first. Tap to close` : 'Choosing who goes first'}
       >
-        {/* top half = side 1 (rotated so the top player reads it), bottom half = side 0 */}
-        <Half side={1} progress={progress} revealed={revealed} winner={chosen === 1} name={names[1]} gold={medal.gold} />
-        <Half side={0} progress={progress} revealed={revealed} winner={chosen === 0} name={names[0]} gold={medal.gold} />
+        {seats.map((seat, i) => (
+          <TrackerSeat key={i} seat={seat} pointerEvents="none">
+            <Half index={i} count={n} progress={progress} revealed={revealed} winner={chosen === i} name={names[i] ?? ''} gold={medal.gold} />
+          </TrackerSeat>
+        ))}
       </Pressable>
       {!revealed && <SpinLabel />}
     </Animated.View>
@@ -99,8 +106,9 @@ export function FirstPlayerPicker({ chosen, names, onDone }: Props) {
 
 // ─── One half of the screen ──────────────────────────────────────────────────
 
-function Half({ side, progress, revealed, winner, name, gold }: {
-  side: Side;
+function Half({ index, count, progress, revealed, winner, name, gold }: {
+  index: number;
+  count: number;
   progress: { value: number };
   revealed: boolean;
   winner: boolean;
@@ -118,18 +126,18 @@ function Half({ side, progress, revealed, winner, name, gold }: {
 
   // Dark veil: off on the lit side while spinning; off on the winner after reveal
   const veil = useAnimatedStyle(() => {
-    const lit = revealed ? winner : Math.floor(progress.value) % 2 === side;
+    const lit = revealed ? winner : Math.floor(progress.value) % count === index;
     return { opacity: withTiming(lit ? 0 : DIM, { duration: revealed ? 400 : 60 }) };
   });
   // Gold frame + glow on the lit side
   const glow = useAnimatedStyle(() => {
-    const lit = revealed ? winner : Math.floor(progress.value) % 2 === side;
+    const lit = revealed ? winner : Math.floor(progress.value) % count === index;
     const target = revealed ? (winner ? pulse.value : 0) : lit ? 1 : 0;
     return { opacity: withTiming(target, { duration: revealed ? 120 : 60 }) };
   });
 
   return (
-    <View style={[{ flex: 1 }, side === 1 && { transform: [{ rotate: '180deg' }] }]} pointerEvents="none">
+    <View style={{ flex: 1 }} pointerEvents="none">
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: onArt.scrim }, veil]} />
       <Animated.View
         style={[

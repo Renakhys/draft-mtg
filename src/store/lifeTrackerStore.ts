@@ -3,10 +3,10 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import {
   CounterField,
+  LifeTrackerSession,
   DEFAULT_GAME_CONFIG,
   GameConfig,
   LifeEvent,
-  LifeTrackerSession,
   MANA_COLOR_HEX,
   PanelBackground,
   PRESET_GRADIENTS,
@@ -16,21 +16,48 @@ import {
 
 const UNDO_LIMIT = 20;
 
-function makePlayer(name: string, background: PanelBackground, life: number): PlayerState {
+/** Casts per commander; tolerates sessions saved before partners existed (number or missing). */
+export function castsOf(p: PlayerState): number[] {
+  const raw = p.commanderCasts as unknown;
+  const n = p.commanders ?? 1;
+  if (Array.isArray(raw)) return Array.from({ length: n }, (_, i) => raw[i] ?? 0);
+  return Array.from({ length: n }, (_, i) => (i === 0 && typeof raw === 'number' ? raw : 0));
+}
+
+function makePlayer(name: string, background: PanelBackground, life: number, commanders = 1): PlayerState {
   return {
     name, life,
-    poison: 0, energy: 0, experience: 0, rad: 0, cmdDamage: 0, commanderCasts: 0,
+    poison: 0, energy: 0, experience: 0, rad: 0,
+    commanders, commanderCasts: Array.from({ length: commanders }, () => 0),
     manaW: 0, manaU: 0, manaB: 0, manaR: 0, manaG: 0, manaC: 0,
     ringLevel: 0,
     commanderDamage: {}, background,
   };
 }
 
+function defaultBackground(i: number): PanelBackground {
+  return { type: 'gradient', colors: PRESET_GRADIENTS[i % PRESET_GRADIENTS.length] };
+}
+
 function defaultPlayers(config: GameConfig): PlayerState[] {
-  return Array.from({ length: config.playerCount }, (_, i) => {
-    const bg: PanelBackground = { type: 'gradient', colors: PRESET_GRADIENTS[i % PRESET_GRADIENTS.length] };
-    return makePlayer(`Player ${i + 1}`, bg, config.startingLife);
-  });
+  return Array.from({ length: config.playerCount }, (_, i) =>
+    makePlayer(`Player ${i + 1}`, defaultBackground(i), config.startingLife));
+}
+
+/** Key of one commander as a damage source. */
+export const commanderKey = (playerIndex: number, commanderIndex: number) => `${playerIndex}:${commanderIndex}`;
+
+export interface NewGameSetup {
+  config: GameConfig;
+  /** Commanders per player (1 or 2); ignored outside commander games. */
+  commanders: number[];
+}
+
+function freshSession(config: GameConfig, players: PlayerState[]): LifeTrackerSession {
+  return {
+    config, players, log: [], undoStack: [],
+    startedAt: Date.now(), elapsedMs: 0, active: true, monarchId: null,
+  };
 }
 
 export function resolveBackground(
@@ -53,8 +80,9 @@ export function resolveBackground(
 interface LifeTrackerState {
   session: LifeTrackerSession | null;
   // UI preferences — persisted, not reset on new game
-  enabledCounters: [SecondaryCounterField[], SecondaryCounterField[]];
-  ringEnabled: [boolean, boolean];
+  // Indexed by seat (0–3); missing entries mean "nothing enabled"
+  enabledCounters: SecondaryCounterField[][];
+  ringEnabled: boolean[];
   monarchEnabled: boolean;
 
   startSession: (config: GameConfig) => void;
@@ -63,6 +91,11 @@ interface LifeTrackerState {
     playerData: Array<{ name: string; background: PanelBackground }>
   ) => void;
   resetSession: () => void;
+  /** New game from the setup sheet: keeps names/backgrounds of seats that still exist. */
+  newGame: (setup: NewGameSetup) => void;
+  /** Commander damage taken by `playerId` from the commander `sourceKey`; also changes life. */
+  applyCommanderDamage: (playerId: number, sourceKey: string, delta: number) => void;
+  applyCommanderCast: (playerId: number, commanderIndex: number, delta: number) => void;
   applyDelta: (playerId: number, delta: number, field: CounterField) => void;
   undo: () => void;
   setBackground: (playerId: number, background: PanelBackground) => void;
@@ -80,41 +113,30 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
   persist(
     (set, get) => ({
       session: null,
-      enabledCounters: [[], []] as [SecondaryCounterField[], SecondaryCounterField[]],
-      ringEnabled: [false, false] as [boolean, boolean],
+      enabledCounters: [],
+      ringEnabled: [],
       monarchEnabled: false,
 
       startSession(config) {
-        set({
-          session: {
-            config,
-            players: defaultPlayers(config),
-            log: [],
-            undoStack: [],
-            startedAt: Date.now(),
-            elapsedMs: 0,
-            active: true,
-            monarchId: null,
-          },
-        });
+        set({ session: freshSession(config, defaultPlayers(config)) });
       },
 
       startSessionWithPlayers(config, playerData) {
-        const players = playerData.map(({ name, background }) =>
-          makePlayer(name, background, config.startingLife)
-        );
-        set({
-          session: {
-            config,
-            players,
-            log: [],
-            undoStack: [],
-            startedAt: Date.now(),
-            elapsedMs: 0,
-            active: true,
-            monarchId: null,
-          },
-        });
+        const players = playerData.map(({ name, background }) => makePlayer(name, background, config.startingLife));
+        set({ session: freshSession(config, players) });
+      },
+
+      newGame({ config, commanders }) {
+        const prev = get().session?.players ?? [];
+        const isCommander = config.mode === 'commander';
+        const players = Array.from({ length: config.playerCount }, (_, i) =>
+          makePlayer(
+            prev[i]?.name ?? `Player ${i + 1}`,
+            prev[i]?.background ?? defaultBackground(i),
+            config.startingLife,
+            isCommander ? Math.min(2, Math.max(1, commanders[i] ?? 1)) : 1,
+          ));
+        set({ session: freshSession(config, players) });
       },
 
       resetSession() {
@@ -126,7 +148,8 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
             players: session.players.map(p => ({
               ...p,
               life: session.config.startingLife,
-              poison: 0, energy: 0, experience: 0, rad: 0, cmdDamage: 0, commanderCasts: 0,
+              poison: 0, energy: 0, experience: 0, rad: 0,
+              commanderCasts: Array.from({ length: p.commanders ?? 1 }, () => 0),
               manaW: 0, manaU: 0, manaB: 0, manaR: 0, manaG: 0, manaC: 0,
               ringLevel: 0,
               commanderDamage: {},
@@ -154,16 +177,43 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
 
         const next: PlayerState = { ...p, [field]: current + applied };
         const event: LifeEvent = { playerId, delta: applied, field, timestamp: Date.now() };
-        // Commander damage is also life loss: keep the two in step (and undo them together)
-        if (field === 'cmdDamage') {
-          const lifeDelta = Math.max(0, p.life - applied) - p.life;
-          next.life = p.life + lifeDelta;
-          event.lifeDelta = lifeDelta;
-        }
         const players = session.players.map((pl, i) => (i === playerId ? next : pl));
 
         const undoStack = [...session.undoStack, event].slice(-UNDO_LIMIT);
         set({ session: { ...session, players, log: [...session.log, event], undoStack } });
+      },
+
+      applyCommanderDamage(playerId, sourceKey, delta) {
+        const { session } = get();
+        const p = session?.players[playerId];
+        if (!session || !p) return;
+        const current = p.commanderDamage?.[sourceKey] ?? 0;
+        const applied = Math.max(0, current + delta) - current;
+        if (applied === 0) return;
+        // Commander damage is also life loss: keep the two in step (undo reverts both)
+        const lifeDelta = Math.max(0, p.life - applied) - p.life;
+        const next: PlayerState = {
+          ...p,
+          life: p.life + lifeDelta,
+          commanderDamage: { ...p.commanderDamage, [sourceKey]: current + applied },
+        };
+        const event: LifeEvent = { playerId, delta: applied, field: 'cmdDamage', key: sourceKey, lifeDelta, timestamp: Date.now() };
+        const players = session.players.map((pl, i) => (i === playerId ? next : pl));
+        set({ session: { ...session, players, log: [...session.log, event], undoStack: [...session.undoStack, event].slice(-UNDO_LIMIT) } });
+      },
+
+      applyCommanderCast(playerId, commanderIndex, delta) {
+        const { session } = get();
+        const p = session?.players[playerId];
+        if (!session || !p) return;
+        const casts = [...castsOf(p)];
+        const current = casts[commanderIndex] ?? 0;
+        const applied = Math.max(0, current + delta) - current;
+        if (applied === 0) return;
+        casts[commanderIndex] = current + applied;
+        const event: LifeEvent = { playerId, delta: applied, field: 'commanderCasts', key: String(commanderIndex), timestamp: Date.now() };
+        const players = session.players.map((pl, i) => (i === playerId ? { ...pl, commanderCasts: casts } : pl));
+        set({ session: { ...session, players, log: [...session.log, event], undoStack: [...session.undoStack, event].slice(-UNDO_LIMIT) } });
       },
 
       undo() {
@@ -174,10 +224,23 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
         const last = undoStack.pop()!;
         const players = session.players.map((p, i) => {
           if (i !== last.playerId) return p;
+          if (last.field === 'cmdDamage') {
+            if (!last.key) return p;
+            const cur = p.commanderDamage?.[last.key] ?? 0;
+            return {
+              ...p,
+              life: Math.max(0, p.life - (last.lifeDelta ?? 0)),
+              commanderDamage: { ...p.commanderDamage, [last.key]: Math.max(0, cur - last.delta) },
+            };
+          }
+          if (last.field === 'commanderCasts') {
+            const casts = [...castsOf(p)];
+            const idx = Number(last.key ?? 0);
+            casts[idx] = Math.max(0, (casts[idx] ?? 0) - last.delta);
+            return { ...p, commanderCasts: casts };
+          }
           const current = ((p[last.field] as number | undefined) ?? 0);
-          const reverted = { ...p, [last.field]: Math.max(0, current - last.delta) };
-          if (last.lifeDelta) reverted.life = Math.max(0, reverted.life - last.lifeDelta);
-          return reverted;
+          return { ...p, [last.field]: Math.max(0, current - last.delta) };
         });
 
         set({ session: { ...session, players, undoStack } });
@@ -224,20 +287,18 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
       },
 
       toggleEnabledCounter(playerIdx, field) {
-        const prev = get().enabledCounters;
-        const next: [SecondaryCounterField[], SecondaryCounterField[]] = [
-          [...prev[0]], [...prev[1]],
-        ];
-        const idx = next[playerIdx].indexOf(field);
-        if (idx >= 0) next[playerIdx].splice(idx, 1);
-        else next[playerIdx].push(field);
+        const next = [...get().enabledCounters];
+        const mine = next[playerIdx] ?? [];
+        next[playerIdx] = mine.includes(field) ? mine.filter((f) => f !== field) : [...mine, field];
+        // fill holes so the persisted JSON stays an array of arrays
+        for (let i = 0; i < next.length; i++) next[i] ??= [];
         set({ enabledCounters: next });
       },
 
       setRingEnabled(playerIdx, enabled) {
-        const prev = get().ringEnabled;
-        const next: [boolean, boolean] = [prev[0], prev[1]];
+        const next = [...get().ringEnabled];
         next[playerIdx] = enabled;
+        for (let i = 0; i < next.length; i++) next[i] ??= false;
         set({ ringEnabled: next });
       },
 
