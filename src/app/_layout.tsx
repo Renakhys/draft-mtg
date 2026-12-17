@@ -22,7 +22,13 @@ export default function RootLayout() {
       <GestureHandlerRootView style={{ flex: 1 }}>
         <ToastProvider>
           <AppearanceSync />
-          <Stack screenOptions={{ headerShown: false }} />
+          <Stack screenOptions={{ headerShown: false }}>
+            {/* first = initial route: index sends to the area used last */}
+            <Stack.Screen name="index" />
+            {/* the two areas replace each other (area switcher): cross-fade instead of a push */}
+            <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+            <Stack.Screen name="league" options={{ animation: 'fade' }} />
+          </Stack>
         </ToastProvider>
       </GestureHandlerRootView>
     </ConvexProvider>

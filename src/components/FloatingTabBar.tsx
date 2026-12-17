@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +18,8 @@ interface Props {
   active: string;
   onSelect: (key: string) => void;
   hidden?: boolean;
+  /** Element before the tabs (the area switcher), set apart by a divider. */
+  leading?: ReactNode;
 }
 
 /**
@@ -25,7 +27,7 @@ interface Props {
  * so content dissolves under the bar instead of being cut by an edge. The active tab is
  * filled with the accent colour and shows its label.
  */
-export function FloatingTabBar({ items, active, onSelect, hidden = false }: Props) {
+export function FloatingTabBar({ items, active, onSelect, hidden = false, leading }: Props) {
   const { colors, spacing, radius, size, typography, isDark, motion } = useTheme();
   const insets = useSafeAreaInsets();
   const slide = useAnimatedStyle(() => ({
@@ -54,6 +56,12 @@ export function FloatingTabBar({ items, active, onSelect, hidden = false }: Prop
             boxShadow: isDark ? '0 10px 30px rgba(0,0,0,0.5)' : '0 8px 24px rgba(0,0,0,0.12)',
           }}
         >
+          {leading && (
+            <>
+              {leading}
+              <View style={{ width: size.hairline, marginVertical: spacing['2'], backgroundColor: alpha(colors.text, 0.12) }} />
+            </>
+          )}
           {items.map((it) => {
             const on = it.key === active;
             return (
