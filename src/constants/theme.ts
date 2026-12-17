@@ -396,6 +396,14 @@ const size = {
   scoreBox: 36,
 } as const;
 
+// Fixed colours for overlays drawn over card art (same in every theme: art is always dark-ish)
+const onArt = {
+  scrim: '#000000',
+  text: '#FFFFFF',
+  textOnGold: '#12121A',
+  shadow: 'rgba(0, 0, 0, 0.8)',
+} as const;
+
 // Animation durations (ms)
 const motion = {
   fast: 150, // press / toggle feedback
@@ -407,6 +415,7 @@ export const theme = {
   medal,
   size,
   motion,
+  onArt,
   colors,
   typography,
   spacing,

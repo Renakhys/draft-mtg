@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useKeepAwake } from 'expo-keep-awake';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -13,15 +12,9 @@ import {
   TextInput,
   View
 } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LifePanel } from '../components/LifePanel';
+import { FirstPlayerPicker } from '../components/FirstPlayerPicker';
 import { LifeTrackerToolbar } from '../components/LifeTrackerToolbar';
 import { ScryfallSearch } from '../components/ScryfallSearch';
 import { ThemedText } from '../components/ThemedText';
@@ -284,49 +277,6 @@ function ConfigModal({ onStart }: { onStart: (config: GameConfig) => void }) {
 }
 
 
-// ─── First player spin ───────────────────────────────────────────────────────
-
-function PanelFlash({ active, settled }: { active: boolean; settled: boolean }) {
-  const opacity = useSharedValue(0);
-
-  useEffect(() => {
-    if (active && settled) {
-      opacity.value = withRepeat(
-        withSequence(
-          withTiming(1, { duration: 650 }),
-          withTiming(0.15, { duration: 650 }),
-        ),
-        -1,
-        false,
-      );
-    } else {
-      opacity.value = withTiming(active ? 1 : 0, { duration: 55 });
-    }
-  }, [active, settled]);
-
-  const animStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
-
-  return (
-    <Animated.View
-      style={[
-        StyleSheet.absoluteFill,
-        {
-          borderWidth: 4,
-          borderColor: '#FFD700',
-          shadowColor: '#FFD700',
-          shadowOpacity: 1,
-          shadowRadius: 20,
-          shadowOffset: { width: 0, height: 0 },
-          elevation: 12,
-        },
-        animStyle,
-      ]}
-      pointerEvents="none"
-    />
-  );
-}
-
-
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
 export default function TrackerScreen() {
@@ -375,53 +325,11 @@ export default function TrackerScreen() {
   } | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // ── First player spin ──────────────────────────────────────────────────────
-  type SpinPhase = 'idle' | 'spinning' | 'settled';
-  const [spinPhase, setSpinPhase] = useState<SpinPhase>('idle');
-  const [spinHighlight, setSpinHighlight] = useState<0 | 1>(0);
-  const [firstPlayer, setFirstPlayer] = useState<0 | 1>(0);
-  const spinTimeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-
-  const clearSpinTimeouts = () => {
-    spinTimeoutsRef.current.forEach(clearTimeout);
-    spinTimeoutsRef.current = [];
-  };
-
-  const startFirstPlayerSpin = () => {
-    clearSpinTimeouts();
-    const chosen: 0 | 1 = Math.random() < 0.5 ? 0 : 1;
-    setFirstPlayer(chosen);
-    setSpinPhase('spinning');
-    setSpinHighlight(0);
-
-    const STEPS = 5;
-    let cumulative = 0;
-    let current: 0 | 1 = 0;
-
-    for (let step = 0; step < STEPS; step++) {
-      // Ease-out: starts at 120ms, adds 45ms per step → ~120..390ms, total ~1.3s
-      const stepDelay = 120 + step * 45;
-      cumulative += stepDelay;
-      const isLast = step === STEPS - 1;
-      const next: 0 | 1 = isLast ? chosen : ((current === 0 ? 1 : 0) as 0 | 1);
-      current = next;
-      const capturedNext = next;
-
-      const t = setTimeout(() => {
-        setSpinHighlight(capturedNext);
-        if (isLast) {
-          setSpinPhase('settled');
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          const dismissT = setTimeout(() => setSpinPhase('idle'), 2000);
-          spinTimeoutsRef.current.push(dismissT);
-        }
-      }, cumulative);
-      spinTimeoutsRef.current.push(t);
-    }
-  };
-
-  // Cleanup spin timeouts on unmount
-  useEffect(() => () => clearSpinTimeouts(), []);
+  // ── First player roulette ──────────────────────────────────────────────────
+  // spinKey remounts the overlay so a new reset restarts it from scratch
+  const [spin, setSpin] = useState<{ key: number; chosen: 0 | 1 } | null>(null);
+  const startFirstPlayerSpin = () =>
+    setSpin((prev) => ({ key: (prev?.key ?? 0) + 1, chosen: Math.random() < 0.5 ? 0 : 1 }));
 
   // Timer start
   useEffect(() => {
@@ -573,24 +481,14 @@ export default function TrackerScreen() {
             />
           )}
 
-          {/* ── First player spin overlays ───────────────────────────── */}
-          {spinPhase !== 'idle' && (
-            <>
-              {/* P1 area — top half of screen */}
-              <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: '50%' }} pointerEvents="none">
-                <PanelFlash
-                  active={spinPhase === 'spinning' ? spinHighlight === 1 : firstPlayer === 1}
-                  settled={spinPhase === 'settled'}
-                />
-              </View>
-              {/* P0 area — bottom half of screen */}
-              <View style={{ position: 'absolute', top: '50%', left: 0, right: 0, bottom: 0 }} pointerEvents="none">
-                <PanelFlash
-                  active={spinPhase === 'spinning' ? spinHighlight === 0 : firstPlayer === 0}
-                  settled={spinPhase === 'settled'}
-                />
-              </View>
-            </>
+          {/* ── First player roulette ─────────────────────────────────── */}
+          {spin && (
+            <FirstPlayerPicker
+              key={spin.key}
+              chosen={spin.chosen}
+              names={[session.players[0].name, session.players[1].name]}
+              onDone={() => setSpin(null)}
+            />
           )}
         </>
       ) : null}
