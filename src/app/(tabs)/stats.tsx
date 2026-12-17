@@ -17,7 +17,7 @@ import Animated, {
 import { api } from '../../../convex/_generated/api';
 import { Avatar } from '../../components/Avatar';
 import { AvatarCropPicker } from '../../components/AvatarCropPicker';
-import { ScryfallSearch } from '../../components/ScryfallSearch';
+import { ScryfallSearchModal } from '../../components/ScryfallSearchModal';
 import { ColorWinRates } from '../../components/ColorWinRates';
 import { HeadToHeadList } from '../../components/HeadToHeadList';
 import { PlacementBars } from '../../components/PlacementBars';
@@ -58,6 +58,7 @@ export default function StatsScreen() {
   const ready = rawCompletedData !== undefined && rawPlayers !== undefined;
   const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [cropMode, setCropMode] = useState(false);
+  const [artSearchOpen, setArtSearchOpen] = useState(false);
   const [nameInput, setNameInput] = useState('');
   const [nameSaving, setNameSaving] = useState(false);
 
@@ -154,6 +155,8 @@ export default function StatsScreen() {
       id: selectedPlayerId as any,
       profile_customization: { ...player?.profile_customization, avatar_url: url },
     });
+    // a new art almost always needs framing: go straight to the crop
+    setCropMode(true);
   };
 
   const handleCropConfirm = async (cropX: number, cropY: number, cropScale: number, imgW: number, imgH: number) => {
@@ -397,15 +400,55 @@ export default function StatsScreen() {
                 bottomPadding={insets.bottom + spacing['4']}
               />
             ) : (
-              <ScryfallSearch
-                onSelect={handleSelectImage}
-                bottomPadding={insets.bottom + spacing['4']}
-              />
+              <View style={{ paddingHorizontal: spacing['5'], paddingTop: spacing['2'], gap: spacing['3'] }}>
+                <Pressable
+                  onPress={() => setArtSearchOpen(true)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => ({
+                    flexDirection: 'row', alignItems: 'center', gap: spacing['3'],
+                    padding: spacing['4'], borderRadius: radius.lg, borderCurve: 'continuous',
+                    backgroundColor: colors.surfaceElevated, opacity: pressed ? 0.75 : 1,
+                  })}
+                >
+                  <Ionicons name="search" size={typography.size.xl} color={colors.accent} />
+                  <View style={{ flex: 1 }}>
+                    <ThemedText style={{ fontWeight: typography.weight.bold }}>Search a card art</ThemedText>
+                    <ThemedText variant="caption">Pick any illustration from Scryfall</ThemedText>
+                  </View>
+                  <Ionicons name="chevron-forward" size={typography.size.lg} color={colors.textMuted} />
+                </Pressable>
+                {selectedPlayer?.profile_customization?.avatar_url && (
+                  <Pressable
+                    onPress={() => setCropMode(true)}
+                    accessibilityRole="button"
+                    style={({ pressed }) => ({
+                      flexDirection: 'row', alignItems: 'center', gap: spacing['3'],
+                      padding: spacing['4'], borderRadius: radius.lg, borderCurve: 'continuous',
+                      backgroundColor: colors.surfaceElevated, opacity: pressed ? 0.75 : 1,
+                    })}
+                  >
+                    <Ionicons name="crop" size={typography.size.xl} color={colors.accent} />
+                    <View style={{ flex: 1 }}>
+                      <ThemedText style={{ fontWeight: typography.weight.bold }}>Adjust framing</ThemedText>
+                      <ThemedText variant="caption">Move and zoom the current picture</ThemedText>
+                    </View>
+                    <Ionicons name="chevron-forward" size={typography.size.lg} color={colors.textMuted} />
+                  </Pressable>
+                )}
+              </View>
             )}
           </Animated.View>
         </>
       )}
       <ThemePicker visible={themePickerOpen} onClose={() => setThemePickerOpen(false)} />
+      <ScryfallSearchModal
+        visible={artSearchOpen}
+        title="Profile picture"
+        subtitle={selectedPlayer?.name}
+        selectedUri={selectedPlayer?.profile_customization?.avatar_url}
+        onSelect={(url) => { setArtSearchOpen(false); handleSelectImage(url); }}
+        onClose={() => setArtSearchOpen(false)}
+      />
     </ThemedView>
   );
 }
