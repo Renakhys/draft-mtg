@@ -55,10 +55,12 @@ export function StandingsRow({
   return (
     <View
       style={{
-        borderRadius: radius.sm,
+        borderRadius: radius.lg,
+        borderCurve: 'continuous',
         backgroundColor: colors.surfaceElevated,
-        borderWidth: 1,
-        borderColor: isFirst ? colors.accent + '40' : colors.border,
+        // flat like every card; only the leader keeps an outline
+        borderWidth: isFirst ? 1 : 0,
+        borderColor: colors.accent + '40',
         overflow: 'hidden',
       }}
     >

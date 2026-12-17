@@ -50,7 +50,7 @@ export function NewDraftView() {
   const seatCard = (p: Player | undefined, i: number) => {
     if (!p) {
       return (
-        <View key={`empty-${i}`} style={{ width: seatW, height: seatW * 1.2, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: size.hairline, borderStyle: 'dashed', borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', gap: spacing['1'] }}>
+        <View key={`empty-${i}`} style={{ width: seatW, height: seatW * 1.2, borderRadius: radius.xl, borderCurve: 'continuous', borderWidth: size.hairline, borderStyle: 'dashed', borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', gap: spacing['1'] }}>
           <Ionicons name="person-outline" size={typography.size.xl} color={colors.borderStrong} />
           <ThemedText style={{ fontSize: typography.size.xs, color: colors.textMuted }}>empty</ThemedText>
         </View>
@@ -63,7 +63,7 @@ export function NewDraftView() {
           onPress={() => form.toggle(p.id)}
           accessibilityRole="button"
           accessibilityLabel={`${p.name}. Tap to remove`}
-          style={({ pressed }) => ({ width: seatW, height: seatW * 1.2, borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface, borderWidth: size.hairline, borderColor: alpha(colors.accent, 0.6), opacity: pressed ? 0.75 : 1 })}
+          style={({ pressed }) => ({ width: seatW, height: seatW * 1.2, borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface, borderWidth: size.hairline, borderColor: alpha(colors.accent, 0.6), opacity: pressed ? 0.75 : 1 })}
         >
           <PlayerArt player={p} fade="toBottom" fadeTo={colors.surface} />
           {!hasArt && <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: spacing['4'] }}><Avatar {...avatarProps(p)} size={size.avatarMd + 4} /></View>}
@@ -135,7 +135,7 @@ export function NewDraftView() {
             ) : (
               <View style={{ paddingHorizontal: pad, gap: spacing['2'] }}>
                 {pairs.map((pair, mi) => (
-                  <Animated.View key={mi} layout={LinearTransition} style={{ flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface, borderWidth: size.hairline, borderColor: colors.border }}>
+                  <Animated.View key={mi} layout={LinearTransition} style={{ flexDirection: 'row', alignItems: 'center', borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface }}>
                     {half(pair[0], mi * 2 + 1, 'left')}
                     <ThemedText style={{ width: spacing['8'], textAlign: 'center', fontSize: typography.size.xs, fontWeight: typography.weight.extrabold, color: colors.textMuted }}>
                       {pair.length === 2 ? 'VS' : 'BYE'}

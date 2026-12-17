@@ -1,64 +1,90 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import type { ComponentProps } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../hooks/useTheme';
 import { alpha } from '../lib/color';
 import { ThemedText } from './ThemedText';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
+/** Height the bar takes above the safe area: pages leave this much room at the bottom. */
+export const TAB_BAR_SPACE = 80;
+
 interface Props {
   items: { key: string; title: string; icon: IconName }[];
   active: string;
   onSelect: (key: string) => void;
+  hidden?: boolean;
 }
 
-/** Floating capsule tab bar; the active tab expands to show its label. */
-export function FloatingTabBar({ items, active, onSelect }: Props) {
-  const { colors, spacing, radius, size, typography } = useTheme();
+/**
+ * Capsule tab bar floating over the page. Behind it the page fades into the background,
+ * so content dissolves under the bar instead of being cut by an edge. The active tab is
+ * filled with the accent colour and shows its label.
+ */
+export function FloatingTabBar({ items, active, onSelect, hidden = false }: Props) {
+  const { colors, spacing, radius, size, typography, isDark, motion } = useTheme();
+  const insets = useSafeAreaInsets();
+  const slide = useAnimatedStyle(() => ({
+    opacity: withTiming(hidden ? 0 : 1, { duration: motion.base }),
+    transform: [{ translateY: withTiming(hidden ? TAB_BAR_SPACE + insets.bottom : 0, { duration: motion.base }) }],
+  }));
+
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignSelf: 'center',
-        gap: spacing['1'],
-        padding: spacing['1'] + 2,
-        borderRadius: radius.full,
-        backgroundColor: colors.surfaceElevated,
-        borderWidth: size.hairline,
-        borderColor: colors.borderStrong,
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
-      }}
-    >
-      {items.map((it) => {
-        const on = it.key === active;
-        return (
-          <Pressable
-            key={it.key}
-            accessibilityRole="tab"
-            accessibilityLabel={it.title}
-            accessibilityState={{ selected: on }}
-            onPress={() => onSelect(it.key)}
-            style={({ pressed }) => ({
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: spacing['2'],
-              paddingVertical: spacing['2'] + 2,
-              paddingHorizontal: on ? spacing['4'] : spacing['3'],
-              borderRadius: radius.full,
-              backgroundColor: on ? alpha(colors.primary, 0.2) : 'transparent',
-              opacity: pressed ? 0.7 : 1,
-            })}
-          >
-            <Ionicons name={it.icon} size={typography.size.xl} color={on ? colors.primary : colors.textMuted} />
-            {on && (
-              <ThemedText style={{ fontSize: typography.size.sm, fontWeight: typography.weight.bold, color: colors.primary }}>
-                {it.title}
-              </ThemedText>
-            )}
-          </Pressable>
-        );
-      })}
-    </View>
+    <Animated.View pointerEvents={hidden ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, slide]}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={[alpha(colors.background, 0), alpha(colors.background, 0.85), colors.background]}
+        locations={[0, 0.55, 1]}
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: TAB_BAR_SPACE + insets.bottom + spacing['6'] }}
+      />
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + spacing['3'], alignItems: 'center' }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: spacing['1'],
+            padding: spacing['1'] + 2,
+            borderRadius: radius.full,
+            backgroundColor: alpha(colors.surfaceElevated, 0.97),
+            borderWidth: size.hairline,
+            borderColor: alpha(colors.text, 0.1),
+            boxShadow: isDark ? '0 10px 30px rgba(0,0,0,0.5)' : '0 8px 24px rgba(0,0,0,0.12)',
+          }}
+        >
+          {items.map((it) => {
+            const on = it.key === active;
+            return (
+              <Pressable
+                key={it.key}
+                accessibilityRole="tab"
+                accessibilityLabel={it.title}
+                accessibilityState={{ selected: on }}
+                onPress={() => onSelect(it.key)}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: spacing['2'],
+                  paddingVertical: spacing['2'] + 2,
+                  paddingHorizontal: on ? spacing['4'] : spacing['3'],
+                  borderRadius: radius.full,
+                  backgroundColor: on ? colors.accent : 'transparent',
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <Ionicons name={on ? it.icon : (`${it.icon}-outline` as IconName)} size={typography.size.xl} color={on ? colors.textInverse : colors.textMuted} />
+                {on && (
+                  <ThemedText style={{ fontSize: typography.size.sm, fontWeight: typography.weight.bold, color: colors.textInverse }}>
+                    {it.title}
+                  </ThemedText>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </Animated.View>
   );
 }

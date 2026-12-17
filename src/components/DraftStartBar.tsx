@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
+import { useTabBar } from '../hooks/useTabBar';
 import { alpha } from '../lib/color';
 import { MIN_PLAYERS, type NewDraftForm } from '../hooks/useNewDraft';
 import { ThemedText } from './ThemedText';
@@ -16,11 +17,12 @@ interface Props {
  */
 export function DraftStartBar({ form, onStart }: Props) {
   const { colors, spacing, radius, typography, size } = useTheme();
+  const { bottomSpace } = useTabBar();
   const { count, missing, ready, randomize, setRandomize, creating } = form;
   const pips = Math.max(MIN_PLAYERS, count);
 
   return (
-    <View style={{ paddingHorizontal: spacing['5'], paddingTop: spacing['3'], paddingBottom: spacing['3'], gap: spacing['3'], backgroundColor: colors.background, borderTopWidth: size.hairline, borderTopColor: colors.border }}>
+    <View style={{ paddingHorizontal: spacing['5'], paddingTop: spacing['3'], paddingBottom: bottomSpace + spacing['1'], gap: spacing['3'], backgroundColor: colors.background, borderTopWidth: size.hairline, borderTopColor: colors.border }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['3'] }}>
         <View style={{ flex: 1, gap: spacing['1'] }}>
           <View style={{ flexDirection: 'row', gap: 3 }}>

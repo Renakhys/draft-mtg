@@ -42,10 +42,10 @@ export function StandingsPodium({ rows, players, decks, selectedId, onSelect }: 
             style={({ pressed }) => ({
               flex: r.rank === 1 ? 1.15 : 1,
               height: HEIGHTS[r.rank - 1] ?? HEIGHTS[2],
-              borderRadius: radius.lg,
+              borderRadius: radius.xl,
               borderCurve: 'continuous',
               overflow: 'hidden',
-              backgroundColor: colors.surfaceElevated,
+              backgroundColor: colors.surface,
               borderWidth: r.rank === 1 || selected ? 2 : size.hairline + 0.5,
               borderColor: selected ? colors.primary : color,
               justifyContent: 'space-between',
@@ -53,7 +53,7 @@ export function StandingsPodium({ rows, players, decks, selectedId, onSelect }: 
               opacity: pressed ? 0.85 : 1,
             })}
           >
-            <PlayerArt player={p} fade="toBottom" fadeTo={colors.surfaceElevated} />
+            <PlayerArt player={p} fade="toBottom" fadeTo={colors.surface} />
             <View
               style={{
                 alignSelf: 'flex-start',

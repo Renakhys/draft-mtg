@@ -4,15 +4,16 @@ import { avatarProps } from '../lib/player';
 import { matchWinRate, type Rec } from '../lib/playerStats';
 import type { Player } from '../types/types';
 import { Avatar } from './Avatar';
+import { Card } from './Card';
 import { ThemedText } from './ThemedText';
 import { WinBar } from './WinBar';
 
 /** Compact head-to-head: one hairline-separated row per opponent (no card per row). */
 export function HeadToHeadList({ vs, players }: { vs: Record<string, Rec>; players: Map<string, Player> }) {
-  const { colors, spacing, radius, size, typography } = useTheme();
+  const { colors, spacing, size, typography } = useTheme();
   const rows = Object.entries(vs).sort(([, a], [, b]) => matchWinRate(b) - matchWinRate(a));
   return (
-    <View style={{ borderRadius: radius.lg, backgroundColor: colors.surfaceElevated, overflow: 'hidden' }}>
+    <Card>
       {rows.map(([id, r], i) => {
         const rate = matchWinRate(r);
         const tint = rate > 0.5 ? colors.success : rate < 0.5 ? colors.danger : colors.warning;
@@ -43,6 +44,6 @@ export function HeadToHeadList({ vs, players }: { vs: Record<string, Rec>; playe
           </View>
         );
       })}
-    </View>
+    </Card>
   );
 }

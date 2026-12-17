@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 import { standingsFromStats } from '../lib/draftEngine';
 import type { Draft, DraftDeck, DraftPlayerStats, Player } from '../types/types';
+import { Card } from './Card';
 import { StandingsPodium } from './StandingsPodium';
 import { StandingsRow } from './StandingsRow';
 import { ThemedText } from './ThemedText';
@@ -17,7 +18,7 @@ interface Props {
 
 /** A completed draft: header, podium of the top 3, expandable rest of the standings. */
 export function HistoryDraftCard({ draft, stats, decks, players }: Props) {
-  const { colors, spacing, radius, size, typography } = useTheme();
+  const { colors, spacing, typography } = useTheme();
   const [expanded, setExpanded] = useState(false);
 
   const playerMap = new Map(players.map((p) => [p.id, p]));
@@ -31,17 +32,7 @@ export function HistoryDraftCard({ draft, stats, decks, players }: Props) {
     .toUpperCase();
 
   return (
-    <View
-      style={{
-        borderRadius: radius.xl,
-        borderCurve: 'continuous',
-        backgroundColor: colors.surface,
-        borderWidth: size.hairline,
-        borderColor: colors.border,
-        padding: spacing['3'],
-        gap: spacing['3'],
-      }}
-    >
+    <Card style={{ padding: spacing['3'], gap: spacing['3'] }}>
       {/* Header */}
       <View style={{ gap: 2, paddingHorizontal: spacing['1'] }}>
         <ThemedText variant="caption" style={{ letterSpacing: 1.2, fontWeight: typography.weight.semibold }}>
@@ -101,6 +92,6 @@ export function HistoryDraftCard({ draft, stats, decks, players }: Props) {
           )}
         </>
       )}
-    </View>
+    </Card>
   );
 }

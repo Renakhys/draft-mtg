@@ -2,61 +2,34 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 import { ThemedText } from './ThemedText';
-import { ThemedView } from './ThemedView';
 
 interface Props {
   title: string;
   badge?: string;
+  /** Extra element at the right of the header (e.g. a small action). */
+  trailing?: ReactNode;
   children: ReactNode;
 }
 
-export function SectionCard({ title, badge, children }: Props) {
-  const { colors, spacing, radius, shadow } = useTheme();
+/**
+ * A page section: the title (and an optional count) above, the content below on the page
+ * itself. The content is usually made of cards already, so it isn't wrapped in another one.
+ */
+export function SectionCard({ title, badge, trailing, children }: Props) {
+  const { colors, spacing, radius, typography } = useTheme();
   return (
-    <ThemedView
-      variant="surface"
-      style={{
-        borderRadius: radius.xl,
-        borderWidth: 1,
-        borderColor: colors.border,
-        overflow: 'hidden',
-        ...shadow.sm,
-      }}
-    >
-      {/* Top accent line */}
-      <View style={{ height: 2, backgroundColor: colors.primary + 'AA' }} />
-
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: spacing['4'],
-          paddingTop: spacing['3'],
-          paddingBottom: spacing['3'],
-        }}
-      >
+    <View style={{ gap: spacing['3'] }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['2'], paddingHorizontal: spacing['1'] }}>
         <ThemedText variant="label">{title}</ThemedText>
         {badge != null && (
-          <View
-            style={{
-              paddingHorizontal: spacing['2'],
-              paddingVertical: 2,
-              borderRadius: radius.full,
-              backgroundColor: colors.surfaceElevated,
-              borderWidth: 1,
-              borderColor: colors.borderStrong,
-            }}
-          >
-            <ThemedText style={{ fontSize: 11, fontWeight: '600', color: colors.textMuted }}>
-              {badge}
-            </ThemedText>
+          <View style={{ minWidth: spacing['5'], paddingHorizontal: spacing['2'], paddingVertical: 1, borderRadius: radius.full, backgroundColor: colors.surface, alignItems: 'center' }}>
+            <ThemedText style={{ fontSize: typography.size.xs, fontWeight: typography.weight.bold, color: colors.textMuted }}>{badge}</ThemedText>
           </View>
         )}
+        <View style={{ flex: 1 }} />
+        {trailing}
       </View>
-      <View style={{ paddingHorizontal: spacing['4'], paddingBottom: spacing['4'] }}>
-        {children}
-      </View>
-    </ThemedView>
+      {children}
+    </View>
   );
 }

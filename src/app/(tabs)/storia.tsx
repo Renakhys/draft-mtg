@@ -7,12 +7,14 @@ import { LoadingOverlay } from '../../components/LoadingOverlay';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
 import { useTheme } from '../../hooks/useTheme';
+import { useTabBar } from '../../hooks/useTabBar';
 
 const H_PAD = 6 as const;
 
 export default function HistoryScreen() {
   const { spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
+  const { bottomSpace } = useTabBar();
 
   const completedData = useQuery(api.drafts.completedWithData);
   const players = useQuery(api.players.list) ?? [];
@@ -26,7 +28,7 @@ export default function HistoryScreen() {
         contentContainerStyle={{
           paddingHorizontal: spacing[H_PAD],
           paddingTop: spacing['4'] + insets.top,
-          paddingBottom: spacing['10'],
+          paddingBottom: bottomSpace + spacing['4'],
           gap: spacing['5'],
         }}
         showsVerticalScrollIndicator={false}

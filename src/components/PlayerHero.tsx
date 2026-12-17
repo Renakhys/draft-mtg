@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 import { alpha } from '../lib/color';
+import { Card } from './Card';
 import type { PlayerStats } from '../lib/playerStats';
 import type { Player } from '../types/types';
 import { PlayerArt } from './PlayerArt';
@@ -29,18 +30,7 @@ export function PlayerHero({ player, stats, onEdit }: { player?: Player; stats: 
     </View>
   );
   return (
-    <View
-      style={{
-        height: 190, // banner height: enough for the art to read
-        borderRadius: radius.xl,
-        borderCurve: 'continuous',
-        overflow: 'hidden',
-        backgroundColor: colors.surfaceElevated,
-        justifyContent: 'flex-end',
-        padding: spacing['4'],
-        gap: spacing['2'],
-      }}
-    >
+    <Card style={{ height: 190 /* banner height: enough for the art to read */, justifyContent: 'flex-end', padding: spacing['4'], gap: spacing['2'] }}>
       <PlayerArt player={player} fade="toBottom" fadeTo={colors.background} />
       {onEdit && (
         <Pressable
@@ -70,6 +60,6 @@ export function PlayerHero({ player, stats, onEdit }: { player?: Player; stats: 
         {stats.titles > 0 && chip(`${stats.titles} title${stats.titles === 1 ? '' : 's'}`, medal.gold, 'trophy')}
         {chip(`${stats.total.mw}-${stats.total.md}-${stats.total.ml}`)}
       </View>
-    </View>
+    </Card>
   );
 }

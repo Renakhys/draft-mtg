@@ -26,7 +26,7 @@ export function NewPlayerField({ onAdd, busy }: Props) {
         accessibilityRole="button"
         style={({ pressed }) => ({
           flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing['2'],
-          paddingVertical: spacing['3'], borderRadius: radius.lg, borderCurve: 'continuous',
+          paddingVertical: spacing['3'], borderRadius: radius.xl, borderCurve: 'continuous',
           borderWidth: size.hairline, borderStyle: 'dashed', borderColor: colors.borderStrong,
           opacity: pressed ? 0.6 : 1,
         })}
@@ -37,7 +37,7 @@ export function NewPlayerField({ onAdd, busy }: Props) {
     );
   }
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['2'], paddingLeft: spacing['3'], paddingRight: spacing['1'], borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: size.hairline, borderColor: colors.accent, backgroundColor: colors.surface }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['2'], paddingLeft: spacing['3'], paddingRight: spacing['1'], borderRadius: radius.xl, borderCurve: 'continuous', borderWidth: size.hairline, borderColor: colors.accent, backgroundColor: colors.surface }}>
       <Ionicons name="person-add-outline" size={typography.size.lg} color={colors.accent} />
       <TextInput
         autoFocus

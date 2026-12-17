@@ -28,6 +28,7 @@ import { ThemePicker } from '../../components/ThemePicker';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
 import { useTheme } from '../../hooks/useTheme';
+import { useTabBar } from '../../hooks/useTabBar';
 import { computeLeaderboard, computePlayerStats } from '../../lib/playerStats';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -45,6 +46,7 @@ export default function StatsScreen() {
   const { spacing, colors, radius, typography } = useTheme();
   const sectionTitle = { letterSpacing: 1.2, fontWeight: typography.weight.bold };
   const insets = useSafeAreaInsets();
+  const tabBar = useTabBar();
   const [themePickerOpen, setThemePickerOpen] = useState(false);
 
   const rawCompletedData = useQuery(api.drafts.completedWithData);
@@ -68,6 +70,11 @@ export default function StatsScreen() {
   const gestureStartY = useSharedValue(SNAP_CLOSED);
 
   const dismissModal = () => { setShowAvatarModal(false); setCropMode(false); };
+  // the profile sheet covers the page: move the floating tab bar out of its way
+  useEffect(() => {
+    tabBar.setHidden(showAvatarModal);
+    return () => tabBar.setHidden(false);
+  }, [showAvatarModal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const animateClose = () => {
     sheetY.value = withTiming(SNAP_CLOSED, { duration: 260 }, (done) => {
@@ -196,7 +203,7 @@ export default function StatsScreen() {
         contentContainerStyle={{
           paddingHorizontal: spacing[H_PAD],
           paddingTop: spacing['4'] + insets.top,
-          paddingBottom: spacing['10'],
+          paddingBottom: tabBar.bottomSpace + spacing['4'],
           gap: spacing['5'],
         }}
         showsVerticalScrollIndicator={false}
@@ -406,7 +413,7 @@ export default function StatsScreen() {
                   accessibilityRole="button"
                   style={({ pressed }) => ({
                     flexDirection: 'row', alignItems: 'center', gap: spacing['3'],
-                    padding: spacing['4'], borderRadius: radius.lg, borderCurve: 'continuous',
+                    padding: spacing['4'], borderRadius: radius.xl, borderCurve: 'continuous',
                     backgroundColor: colors.surfaceElevated, opacity: pressed ? 0.75 : 1,
                   })}
                 >
@@ -423,7 +430,7 @@ export default function StatsScreen() {
                     accessibilityRole="button"
                     style={({ pressed }) => ({
                       flexDirection: 'row', alignItems: 'center', gap: spacing['3'],
-                      padding: spacing['4'], borderRadius: radius.lg, borderCurve: 'continuous',
+                      padding: spacing['4'], borderRadius: radius.xl, borderCurve: 'continuous',
                       backgroundColor: colors.surfaceElevated, opacity: pressed ? 0.75 : 1,
                     })}
                   >

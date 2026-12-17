@@ -17,6 +17,7 @@ import { ThemedPressable } from './ThemedPressable';
 import { ThemedText } from './ThemedText';
 import { ThemedView } from './ThemedView';
 import { useTheme } from '../hooks/useTheme';
+import { useTabBar } from '../hooks/useTabBar';
 import { standingsFromMatches, standingsFromStats } from '../lib/draftEngine';
 import type { Draft, Match, Round } from '../types/types';
 
@@ -28,6 +29,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
   const { spacing, colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { bottomSpace } = useTabBar();
 
   // ── Convex queries (reactive) ─────────────────────────────────────────────
   const players = useQuery(api.players.list) ?? [];
@@ -286,7 +288,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
         contentContainerStyle={{
           paddingHorizontal: spacing[H_PAD],
           paddingTop: spacing['4'] + insets.top,
-          paddingBottom: spacing['8'],
+          paddingBottom: roundConcluded ? spacing['8'] : bottomSpace + spacing['4'],
           gap: spacing['5'],
         }}
         showsVerticalScrollIndicator={false}
@@ -528,7 +530,7 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
         <View
           style={{
             paddingHorizontal: spacing[H_PAD],
-            paddingBottom: spacing['6'] + insets.bottom,
+            paddingBottom: bottomSpace + spacing['2'],
             paddingTop: spacing['4'],
             borderTopWidth: 1,
             borderTopColor: colors.border,

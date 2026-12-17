@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { type ComponentProps, useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -9,9 +10,11 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FloatingTabBar } from '../../components/FloatingTabBar';
+import { FloatingTabBar, TAB_BAR_SPACE } from '../../components/FloatingTabBar';
 import { ThemedView } from '../../components/ThemedView';
+import { TabBarContext } from '../../hooks/useTabBar';
 import { useTheme } from '../../hooks/useTheme';
+import { alpha } from '../../lib/color';
 import DraftScreen from './draft';
 import HistoryScreen from './storia';
 import StatsScreen from './stats';
@@ -44,6 +47,7 @@ export default function CarouselLayout() {
   const [pageIndex, setPageIndex] = useState(0);
   const [carouselH, setCarouselH] = useState(0);
   const [ready, setReady] = useState(false);
+  const [barHidden, setBarHidden] = useState(false);
 
   // Restore persisted page index before first render
   useEffect(() => {
@@ -81,6 +85,7 @@ export default function CarouselLayout() {
 
   
   return (
+    <TabBarContext.Provider value={{ bottomSpace: TAB_BAR_SPACE + insets.bottom, setHidden: setBarHidden }}>
     <ThemedView style={{ flex: 1 }}>
 
       {/* Carousel — rendered once height and saved index are both known */}
@@ -108,9 +113,17 @@ export default function CarouselLayout() {
         )}
       </View>
 
-      {/* Floating tab bar — sits in its own footer, so pages need no extra padding */}
-      <View style={{ paddingTop: spacing['2'], paddingBottom: insets.bottom + spacing['2'], backgroundColor: colors.background }}>
+      {/* Status bar: pages scroll under it, so fade them out there too, like under the tab bar */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={[colors.background, alpha(colors.background, 0.85), alpha(colors.background, 0)]}
+        locations={[0, 0.6, 1]}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + spacing['4'] }}
+      />
+
+      {/* Floating tab bar over the pages; they leave useTabBar().bottomSpace free at the bottom */}
         <FloatingTabBar
+          hidden={barHidden}
           items={TAB_ITEMS}
           active={PAGES[pageIndex].key}
           onSelect={(key) => {
@@ -119,8 +132,7 @@ export default function CarouselLayout() {
             else if (key === 'tracker') router.push('/tracker');
           }}
         />
-      </View>
-
     </ThemedView>
+    </TabBarContext.Provider>
   );
 }

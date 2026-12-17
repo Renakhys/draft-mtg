@@ -5,6 +5,7 @@ import { useTheme } from '../hooks/useTheme';
 import { alpha } from '../lib/color';
 import { incrementScore } from '../lib/matchScore';
 import type { DraftDeck, Match, Player } from '../types/types';
+import { Card } from './Card';
 import { DeckPips } from './DeckPips';
 import { PlayerArt } from './PlayerArt';
 import { ThemedText } from './ThemedText';
@@ -109,16 +110,7 @@ export function MatchCard({ match, table, player1, player2, deck1, deck2, onSave
   );
 
   return (
-    <View
-      style={{
-        borderRadius: radius.xl,
-        borderCurve: 'continuous',
-        overflow: 'hidden',
-        backgroundColor: colors.surface,
-        borderWidth: size.hairline,
-        borderColor: played ? alpha(colors.accent, 0.45) : colors.border,
-      }}
-    >
+    <Card outline={played ? alpha(colors.accent, 0.45) : undefined}>
       {/* Header: table · status, tracker */}
       <View
         style={{
@@ -182,6 +174,6 @@ export function MatchCard({ match, table, player1, player2, deck1, deck2, onSave
           </View>
         </View>
       </View>
-    </View>
+    </Card>
   );
 }
