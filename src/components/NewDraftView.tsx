@@ -1,331 +1,184 @@
-import { useMutation, useQuery } from 'convex/react';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api } from '../../convex/_generated/api';
+import { DRAFT_ROUNDS, MIN_PLAYERS, useNewDraft } from '../hooks/useNewDraft';
+import { useTheme } from '../hooks/useTheme';
+import { alpha } from '../lib/color';
+import { avatarProps } from '../lib/player';
+import type { Player } from '../types/types';
 import { Avatar } from './Avatar';
-import { SectionCard } from './SectionCard';
-import { ThemedCheckbox } from './ThemedCheckbox';
-import { ThemedInput } from './ThemedInput';
-import { ThemedPressable } from './ThemedPressable';
+import { DraftNameField } from './DraftNameField';
+import { DraftStartBar } from './DraftStartBar';
+import { NewPlayerField } from './NewPlayerField';
+import { PlayerArt } from './PlayerArt';
 import { ThemedText } from './ThemedText';
 import { ThemedView } from './ThemedView';
-import { useTheme } from '../hooks/useTheme';
-import type { Player } from '../types/types';
 
-const MIN_PLAYERS = 6;
-const H_PAD = 6 as const;
-const ABS_FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+const SEAT_COLS = 4;
+const HERO_H = 168;
+const HERO_H_EMPTY = 96; // no art to show yet: just room for the title
+const BENCH_SEARCH_FROM = 9; // show the bench search when it has more players than this
 
-function toRgba(hex: string, alpha: number): string {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return `rgba(${r},${g},${b},${alpha})`;
-}
-
+/**
+ * New draft: a hero made of the seated players' art, the seats as a row of cards, and
+ * everyone else on a searchable bench. With random pairings off, the seats are grouped
+ * into the first-round matches they will produce (1 vs 2, 3 vs 4… odd one out gets the bye).
+ */
 export function NewDraftView() {
-  const { spacing, colors, radius } = useTheme();
-  const surfaceT = toRgba(colors.surface, 0);
+  const { colors, spacing, radius, typography, size, onArt } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const form = useNewDraft();
+  const [filter, setFilter] = useState('');
+  const pad = spacing['5'];
 
-  const players = useQuery(api.players.list) ?? [];
-  const drafts = useQuery(api.drafts.list) ?? [];
-  const addPlayerMutation = useMutation(api.players.add);
-  const createDraftMutation = useMutation(api.drafts.create);
+  const heroArt = form.seats.filter((p) => p.profile_customization?.avatar_url).slice(0, 8);
+  const benchAll = form.players.filter((p) => !form.isSelected(p.id));
+  const bench = benchAll.filter((p) => p.name.toLowerCase().includes(filter.trim().toLowerCase()));
+  const benchW = (width - pad * 2 - spacing['2']) / 2;
 
-  const [draftName, setDraftName] = useState('');
-  const [participantIds, setParticipantIds] = useState<string[]>([]);
-  const [newPlayerName, setNewPlayerName] = useState('');
-  const [randomize, setRandomize] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [playerLoading, setPlayerLoading] = useState(false);
-  const [draftLoading, setDraftLoading] = useState(false);
+  // seat slots, padded with empty ones up to the minimum
+  const slots: (Player | undefined)[] = Array.from({ length: Math.max(MIN_PLAYERS, form.count) }, (_, i) => form.seats[i]);
+  const pairs = Array.from({ length: Math.ceil(slots.length / 2) }, (_, i) => slots.slice(i * 2, i * 2 + 2));
+  const seatW = (width - pad * 2 - spacing['2'] * (SEAT_COLS - 1)) / SEAT_COLS;
 
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    // useQuery is reactive — no explicit fetch needed
-    await new Promise((r) => setTimeout(r, 500));
-    setRefreshing(false);
-  };
-
-  const participants = participantIds
-    .map((id) => players.find((p) => p.id === id))
-    .filter(Boolean) as Player[];
-
-  const availablePlayers = players.filter((p) => !participantIds.includes(p.id));
-  const enoughPlayers = participantIds.length >= MIN_PLAYERS;
-  const canCreateDraft = enoughPlayers && draftName.trim().length > 0;
-  const remaining = Math.max(0, MIN_PLAYERS - participantIds.length);
-  const progress = Math.min(1, participantIds.length / MIN_PLAYERS);
-
-  const handleAddParticipant = (id: string) =>
-    setParticipantIds((ids) => [...ids, id]);
-
-  const handleRemoveParticipant = (id: string) =>
-    setParticipantIds((ids) => ids.filter((x) => x !== id));
-
-  const handleAddPlayer = async () => {
-    const name = newPlayerName.trim();
-    if (!name) return;
-    setPlayerLoading(true);
-    try {
-      const newPlayer = await addPlayerMutation({ name });
-      setNewPlayerName('');
-      if (newPlayer) setParticipantIds((ids) => [...ids, newPlayer.id]);
-    } finally {
-      setPlayerLoading(false);
+  /** Random pairings: an art card per seated player (no numbers: the order doesn't matter). */
+  const seatCard = (p: Player | undefined, i: number) => {
+    if (!p) {
+      return (
+        <View key={`empty-${i}`} style={{ width: seatW, height: seatW * 1.2, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: size.hairline, borderStyle: 'dashed', borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', gap: spacing['1'] }}>
+          <Ionicons name="person-outline" size={typography.size.xl} color={colors.borderStrong} />
+          <ThemedText style={{ fontSize: typography.size.xs, color: colors.textMuted }}>empty</ThemedText>
+        </View>
+      );
     }
+    const hasArt = !!p.profile_customization?.avatar_url;
+    return (
+      <Animated.View key={p.id} entering={FadeIn} layout={LinearTransition}>
+        <Pressable
+          onPress={() => form.toggle(p.id)}
+          accessibilityRole="button"
+          accessibilityLabel={`${p.name}. Tap to remove`}
+          style={({ pressed }) => ({ width: seatW, height: seatW * 1.2, borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface, borderWidth: size.hairline, borderColor: alpha(colors.accent, 0.6), opacity: pressed ? 0.75 : 1 })}
+        >
+          <PlayerArt player={p} fade="toBottom" fadeTo={colors.surface} />
+          {!hasArt && <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: spacing['4'] }}><Avatar {...avatarProps(p)} size={size.avatarMd + 4} /></View>}
+          <View style={{ position: 'absolute', top: spacing['1'], right: spacing['1'], width: size.avatarSm - 8, height: size.avatarSm - 8, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(onArt.scrim, 0.5) }}>
+            <Ionicons name="close" size={typography.size.sm} color={onArt.text} />
+          </View>
+          <ThemedText numberOfLines={1} style={{ position: 'absolute', left: spacing['2'], right: spacing['2'], bottom: spacing['2'], fontSize: typography.size.sm, fontWeight: typography.weight.bold }}>{p.name}</ThemedText>
+        </Pressable>
+      </Animated.View>
+    );
   };
 
-  const handleCreateDraft = async () => {
-    if (!canCreateDraft) return;
-    const ids = randomize
-      ? [...participantIds].sort(() => Math.random() - 0.5)
-      : participantIds;
-    setDraftLoading(true);
-    try {
-      await createDraftMutation({ name: draftName.trim(), playerIds: ids as any });
-      setDraftName('');
-      setParticipantIds([]);
-      setRandomize(true);
-    } finally {
-      setDraftLoading(false);
-    }
-  };
+  /** Pairings as seated: one half of a first-round match row. */
+  const half = (p: Player | undefined, seat: number, side: 'left' | 'right') => (
+    <Pressable
+      onPress={p ? () => form.toggle(p.id) : undefined}
+      disabled={!p}
+      accessibilityRole={p ? 'button' : undefined}
+      accessibilityLabel={p ? `Seat ${seat}: ${p.name}. Tap to remove` : `Seat ${seat}, empty`}
+      style={({ pressed }) => ({ flex: 1, height: size.avatarLg, flexDirection: side === 'left' ? 'row' : 'row-reverse', alignItems: 'center', gap: spacing['2'], paddingHorizontal: spacing['3'], opacity: pressed ? 0.7 : 1 })}
+    >
+      {p && (
+        <View style={{ position: 'absolute', top: 0, bottom: 0, width: '70%', [side]: 0 }}>
+          <PlayerArt player={p} fade={side === 'left' ? 'toRight' : 'toLeft'} dim={0.15} />
+        </View>
+      )}
+      <ThemedText numberOfLines={1} style={{ flexShrink: 1, textAlign: side, fontWeight: typography.weight.bold, color: p ? colors.text : colors.textMuted, textShadowColor: p ? alpha(colors.background, 0.8) : undefined, textShadowRadius: p ? 4 : 0 }}>
+        {p ? p.name : 'Empty seat'}
+      </ThemedText>
+    </Pressable>
+  );
 
   return (
     <ThemedView style={{ flex: 1 }}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
-      >
-        <ScrollView
-          contentContainerStyle={{
-            paddingHorizontal: spacing[H_PAD],
-            paddingTop: spacing['4'] + insets.top,
-            paddingBottom: spacing['6'],
-            gap: spacing['5'],
-          }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />
-          }
-        >
-          {/* ── Header: title + inline name + progress ── */}
-          <View style={{ gap: spacing['4'] }}>
-            <ThemedText variant="title">New Draft</ThemedText>
-
-            {/* Name input — underline style */}
-            <View style={{ gap: spacing['1'] }}>
-              <ThemedText variant="label">NAME</ThemedText>
-              <TextInput
-                style={{
-                  fontSize: 20,
-                  fontWeight: '700',
-                  color: draftName ? colors.text : colors.borderStrong,
-                  borderBottomWidth: 2,
-                  borderBottomColor: draftName ? colors.primary : colors.border,
-                  paddingBottom: spacing['2'],
-                  paddingTop: spacing['1'],
-                  paddingHorizontal: 0,
-                }}
-                placeholder={`Draft #${drafts.length + 1}`}
-                placeholderTextColor={colors.borderStrong}
-                value={draftName}
-                onChangeText={setDraftName}
-                returnKeyType="done"
-                selectionColor={colors.primary}
-              />
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={{ paddingBottom: spacing['6'], gap: spacing['5'] }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {/* Hero: slices of the seated players' art */}
+          <Animated.View layout={LinearTransition} style={{ height: (heroArt.length > 0 ? HERO_H : HERO_H_EMPTY) + insets.top, backgroundColor: heroArt.length > 0 ? colors.surface : colors.background, overflow: 'hidden' }}>
+            <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
+              {heroArt.map((p) => (
+                <Animated.View key={p.id} entering={FadeIn} exiting={FadeOut} layout={LinearTransition} style={{ flex: 1 }}>
+                  <Image source={{ uri: p.profile_customization?.avatar_url }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                </Animated.View>
+              ))}
             </View>
+            <LinearGradient colors={[alpha(colors.background, 0.35), alpha(colors.background, 0.6), colors.background]} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
+            <View style={{ position: 'absolute', left: pad, right: pad, bottom: spacing['3'], gap: spacing['1'] }}>
+              <ThemedText style={{ fontSize: typography.size.xs, fontWeight: typography.weight.bold, letterSpacing: 1.2, color: colors.accent }}>
+                NEW DRAFT · {DRAFT_ROUNDS} ROUNDS · SWISS
+              </ThemedText>
+              <DraftNameField value={form.name} onChange={form.setName} placeholder={form.defaultName} />
+            </View>
+          </Animated.View>
 
-            {/* Progress bar */}
-            <View style={{ gap: spacing['1'] }}>
-              <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.border, overflow: 'hidden' }}>
-                <View
-                  style={{
-                    width: `${progress * 100}%`,
-                    height: '100%',
-                    borderRadius: 2,
-                    backgroundColor: enoughPlayers ? colors.success : colors.primary,
-                  }}
-                />
-              </View>
-              <ThemedText
-                style={{
-                  fontSize: 12,
-                  fontWeight: enoughPlayers ? '600' : '400',
-                  color: enoughPlayers ? colors.success : colors.textMuted,
-                }}
-              >
-                {enoughPlayers
-                  ? `✓  ${participantIds.length} player${participantIds.length === 1 ? '' : 's'}`
-                  : `${participantIds.length} / ${MIN_PLAYERS} minimum`}
+          {/* Seats */}
+          <View style={{ gap: spacing['2'] }}>
+            <View style={{ paddingHorizontal: pad, gap: 2 }}>
+              <ThemedText variant="label">{form.randomize ? 'PLAYERS' : 'FIRST ROUND'}</ThemedText>
+              <ThemedText variant="caption">
+                {form.randomize
+                  ? 'Pairings are drawn at random when the draft starts.'
+                  : 'Matches follow the order you seat players in. Tap a player to free the seat.'}
               </ThemedText>
             </View>
-          </View>
-
-          {/* ── Participants ── */}
-          <SectionCard
-            title="PARTICIPANTS"
-            badge={participantIds.length > 0 ? `${participantIds.length}` : undefined}
-          >
-            {participants.length === 0 ? (
-              <ThemedText variant="muted">Add players from the list below</ThemedText>
+            {form.randomize ? (
+              <View style={{ paddingHorizontal: pad, flexDirection: 'row', flexWrap: 'wrap', gap: spacing['2'] }}>
+                {slots.map((p, i) => seatCard(p, i))}
+              </View>
             ) : (
-              <View style={{ gap: spacing['1'] + 2 }}>
-                {participants.map((player) => (
-                  <View
-                    key={player.id}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      paddingVertical: spacing['2'] + 2,
-                      paddingHorizontal: spacing['3'],
-                      borderRadius: radius.md,
-                      borderWidth: 1,
-                      borderColor: colors.primary + '25',
-                      backgroundColor: colors.surface,
-                      overflow: 'hidden',
-                      gap: spacing['3'],
-                    }}
-                  >
-                    {(() => {
-                      const url = player.profile_customization?.avatar_url;
-                      if (!url) return null;
-                      const cx = player.profile_customization?.crop_x;
-                      const cy = player.profile_customization?.crop_y;
-                      const pos = cx != null && cy != null
-                        ? { left: `${cx}%` as `${number}%`, top: `${cy}%` as `${number}%` }
-                        : undefined;
-                      return (
-                        <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 88, overflow: 'hidden' }}>
-                          <Image source={{ uri: url }} style={ABS_FILL} contentFit="cover" contentPosition={pos} />
-                          <LinearGradient
-                            colors={[surfaceT, surfaceT, colors.surface]}
-                            locations={[0, 0.3, 1]}
-                            start={{ x: 0, y: 0.5 }}
-                            end={{ x: 1, y: 0.5 }}
-                            style={ABS_FILL}
-                          />
-                        </View>
-                      );
-                    })()}
-                    <ThemedText style={{ flex: 1, fontSize: 14, fontWeight: '600', marginLeft: player.profile_customization?.avatar_url ? 88 - spacing['3'] : 0 }}>
-                      {player.name}
+              <View style={{ paddingHorizontal: pad, gap: spacing['2'] }}>
+                {pairs.map((pair, mi) => (
+                  <Animated.View key={mi} layout={LinearTransition} style={{ flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface, borderWidth: size.hairline, borderColor: colors.border }}>
+                    {half(pair[0], mi * 2 + 1, 'left')}
+                    <ThemedText style={{ width: spacing['8'], textAlign: 'center', fontSize: typography.size.xs, fontWeight: typography.weight.extrabold, color: colors.textMuted }}>
+                      {pair.length === 2 ? 'VS' : 'BYE'}
                     </ThemedText>
-                    <Pressable
-                      onPress={() => handleRemoveParticipant(player.id)}
-                      hitSlop={10}
-                      style={({ pressed }) => ({ opacity: pressed ? 0.4 : 1, padding: 4 })}
-                    >
-                      <Ionicons name="close" size={16} color={colors.textMuted} />
-                    </Pressable>
-                  </View>
+                    {pair.length === 2 ? half(pair[1], mi * 2 + 2, 'right') : <View style={{ flex: 1 }} />}
+                  </Animated.View>
                 ))}
               </View>
             )}
-          </SectionCard>
+          </View>
 
-          {/* ── Available players — chip grid ── */}
-          {availablePlayers.length > 0 && (
-            <SectionCard title="AVAILABLE PLAYERS" badge={`${availablePlayers.length}`}>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing['2'] }}>
-                {availablePlayers.map((p) => (
-                  <Pressable
-                    key={p.id}
-                    onPress={() => handleAddParticipant(p.id)}
-                    style={({ pressed }) => ({
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      paddingLeft: spacing['1'],
-                      paddingRight: spacing['3'],
-                      paddingVertical: spacing['1'],
-                      borderRadius: radius.full,
-                      backgroundColor: pressed ? colors.primary + '15' : colors.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor: pressed ? colors.primary + '50' : colors.border,
-                      gap: spacing['2'],
-                    })}
-                  >
-                    <Avatar
-                      name={p.name}
-                      avatarUrl={p.profile_customization?.avatar_url}
-                      cropX={p.profile_customization?.crop_x}
-                      cropY={p.profile_customization?.crop_y}
-                      cropScale={p.profile_customization?.crop_scale}
-                      imgW={p.profile_customization?.img_w}
-                      imgH={p.profile_customization?.img_h}
-                      size={22}
-                    />
-                    <ThemedText style={{ fontSize: 13, fontWeight: '500' }}>{p.name}</ThemedText>
-                    <ThemedText
-                      style={{ fontSize: 15, color: colors.primary, fontWeight: '700', lineHeight: 18 }}
-                    >
-                      +
-                    </ThemedText>
-                  </Pressable>
-                ))}
+          {/* Bench */}
+          <View style={{ paddingHorizontal: pad, gap: spacing['2'] }}>
+            <ThemedText variant="label">BENCH · {benchAll.length}</ThemedText>
+            {benchAll.length > BENCH_SEARCH_FROM && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['2'], paddingHorizontal: spacing['3'], borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: size.hairline, borderColor: colors.border }}>
+                <Ionicons name="search" size={typography.size.md} color={colors.textMuted} />
+                <TextInput value={filter} onChangeText={setFilter} placeholder="Find a player" placeholderTextColor={colors.textMuted} selectionColor={colors.accent} accessibilityLabel="Find a player" style={{ flex: 1, paddingVertical: spacing['2'], color: colors.text, fontSize: typography.size.md }} />
               </View>
-            </SectionCard>
-          )}
-
-          {/* ── New player ── */}
-          <SectionCard title="NEW PLAYER">
-            <View style={{ flexDirection: 'row', gap: spacing['2'], alignItems: 'flex-end' }}>
-              <ThemedInput
-                placeholder="Player name"
-                value={newPlayerName}
-                onChangeText={setNewPlayerName}
-                returnKeyType="done"
-                onSubmitEditing={handleAddPlayer}
-                containerStyle={{ flex: 1 }}
-              />
-              <ThemedPressable
-                label="Add"
-                onPress={handleAddPlayer}
-                disabled={!newPlayerName.trim() || playerLoading}
-                loading={playerLoading}
-              />
+            )}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing['2'] }}>
+              {bench.map((p) => (
+                <Animated.View key={p.id} entering={FadeIn} exiting={FadeOut} layout={LinearTransition}>
+                  <Pressable
+                    onPress={() => form.toggle(p.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Seat ${p.name}`}
+                    style={({ pressed }) => ({ width: benchW, flexDirection: 'row', alignItems: 'center', gap: spacing['2'], padding: spacing['1'], paddingRight: spacing['3'], borderRadius: radius.full, backgroundColor: pressed ? alpha(colors.accent, 0.15) : colors.surface, borderWidth: size.hairline, borderColor: colors.border })}
+                  >
+                    <Avatar {...avatarProps(p)} size={size.avatarMd} />
+                    <ThemedText numberOfLines={1} style={{ flex: 1, fontWeight: typography.weight.semibold }}>{p.name}</ThemedText>
+                    <Ionicons name="add-circle" size={typography.size.xl} color={colors.accent} />
+                  </Pressable>
+                </Animated.View>
+              ))}
             </View>
-          </SectionCard>
+            {benchAll.length === 0 && form.players.length > 0 && (
+              <ThemedText variant="caption">Everyone is seated.</ThemedText>
+            )}
+            <NewPlayerField onAdd={form.addPlayer} busy={form.adding} />
+          </View>
         </ScrollView>
-
-        {/* ── Bottom bar: randomize + CTA ── */}
-        <View
-          style={{
-            paddingHorizontal: spacing[H_PAD],
-            paddingTop: spacing['4'],
-            paddingBottom: spacing['6'] + insets.bottom,
-            borderTopWidth: 1,
-            borderTopColor: colors.border,
-            backgroundColor: colors.background,
-            gap: spacing['3'],
-          }}
-        >
-          <ThemedCheckbox
-            label="Randomize seat order"
-            description="Deselect to keep the manually chosen order"
-            value={randomize}
-            onChange={setRandomize}
-          />
-          <ThemedPressable
-            label={
-              !draftName.trim()
-                ? 'Enter a name for the draft'
-                : !enoughPlayers
-                  ? `Need ${remaining} more player${remaining === 1 ? '' : 's'}`
-                  : 'Create Draft'
-            }
-            onPress={handleCreateDraft}
-            disabled={!canCreateDraft || draftLoading}
-            loading={draftLoading}
-          />
-        </View>
+        <DraftStartBar form={form} onStart={form.create} />
       </KeyboardAvoidingView>
     </ThemedView>
   );
