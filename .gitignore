@@ -42,3 +42,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Convex prod deployment env (see .env.local for test)
+.convex-prod.env

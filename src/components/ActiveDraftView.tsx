@@ -5,10 +5,13 @@ import { Alert, Modal, Pressable, RefreshControl, ScrollView, TextInput, View } 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { api } from '../../convex/_generated/api';
-import type { DeckColorField } from './DeckColorPicker';
+import { DeckColorPicker, type DeckColorField } from './DeckColorPicker';
 import { ByeCard } from './ByeCard';
+import { DraftHero } from './DraftHero';
 import { MatchCard } from './MatchCard';
+import { RoundProgress } from './RoundProgress';
 import { SectionCard } from './SectionCard';
+import { StandingsPodium } from './StandingsPodium';
 import { StandingsRow } from './StandingsRow';
 import { ThemedPressable } from './ThemedPressable';
 import { ThemedText } from './ThemedText';
@@ -19,6 +22,7 @@ import type { Draft, Match, Round } from '../types/types';
 
 const H_PAD = 6 as const;
 const MAX_ROUNDS = 3;
+const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 
 export function ActiveDraftView({ draft }: { draft: Draft }) {
   const { spacing, colors } = useTheme();
@@ -74,6 +78,8 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
     : -1;
   const roundAfterCompleted = lastCompletedIdx >= 0 ? (draftRounds[lastCompletedIdx + 1] ?? null) : null;
   const lastRoundMatches = lastRound ? (matchesByRound.get(lastRound.id) ?? []) : [];
+  // Real matches of the current round (byes are scored automatically)
+  const lastRoundRealMatches = lastRoundMatches.filter((m) => m.player_1_id !== m.player_2_id);
   const allMatchesPlayed =
     lastRoundMatches.length > 0 && lastRoundMatches.every((m) => m.score_1 + m.score_2 > 0);
   const completedMatches = (allMatchesPlayed ? draftRounds : draftRounds.slice(0, -1)).flatMap(
@@ -86,6 +92,14 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
       : standingsFromMatches(draft.player_ids, completedMatches);
 
   const playerMap = new Map(players.map((p) => [p.id, p]));
+  const deckOf = (playerId: string) => draftDecks.find((d) => d.player_id === playerId);
+
+  // Podium for the top 3 once results exist; everyone else in the list below
+  const showPodium = standings.length >= 3 && standings.some((r) => r.matchPlayed > 0);
+  const listRows = showPodium ? standings.slice(3) : standings;
+  const expandedPodiumRow = showPodium
+    ? standings.slice(0, 3).find((r) => r.playerId === expandedPlayerId) ?? null
+    : null;
 
   // Collapse older rounds automatically when a new one appears
   const prevRoundCount = useRef(0);
@@ -281,15 +295,15 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
         }
       >
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-          <View style={{ flex: 1, gap: spacing['1'] }}>
-            <ThemedText variant="title">{draft.name}</ThemedText>
-            <ThemedText variant="muted">
-              {new Date(draft.created_at).toLocaleDateString('en-US', {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              })}
-            </ThemedText>
+          <View style={{ flex: 1 }}>
+            <DraftHero
+              name={draft.name}
+              date={draft.created_at}
+              players={draft.player_ids.length}
+              round={Math.max(1, draftRounds.length)}
+              totalRounds={MAX_ROUNDS}
+              live={!roundConcluded}
+            />
           </View>
           <Pressable
             onPress={handleOpenEdit}
@@ -302,25 +316,50 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
 
         {/* Standings */}
         <SectionCard title="STANDINGS" badge={`${draft.player_ids.length}`}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingHorizontal: spacing['2'],
-              paddingBottom: spacing['1'],
-              borderBottomWidth: 1,
-              borderBottomColor: colors.border,
-              marginBottom: spacing['1'],
-            }}
-          >
-            <ThemedText style={{ width: 24, fontSize: 10, color: colors.textMuted, textAlign: 'center' }}>#</ThemedText>
-            <ThemedText style={{ flex: 1, fontSize: 10, color: colors.textMuted, marginLeft: spacing['3'] }}>PLAYER</ThemedText>
-            <ThemedText style={{ fontSize: 10, color: colors.textMuted, width: 40, textAlign: 'center' }}>W-D-L</ThemedText>
-            <ThemedText style={{ fontSize: 10, color: colors.textMuted, width: 28, textAlign: 'right' }}>PTS</ThemedText>
-          </View>
+          {showPodium && (
+            <View style={{ gap: spacing['2'], marginBottom: listRows.length > 0 ? spacing['3'] : 0 }}>
+              <StandingsPodium
+                rows={standings.slice(0, 3)}
+                players={playerMap}
+                decks={draftDecks}
+                selectedId={expandedPlayerId}
+                onSelect={(id) => setExpandedPlayerId(expandedPlayerId === id ? null : id)}
+              />
+              {expandedPodiumRow && (
+                <View style={{ alignItems: 'center', gap: spacing['2'] }}>
+                  <ThemedText variant="caption">
+                    {`MW% ${pct(expandedPodiumRow.mwp)} · GW% ${pct(expandedPodiumRow.gwp)} · OMW% ${pct(expandedPodiumRow.omwp)} · OGW% ${pct(expandedPodiumRow.ogwp)}`}
+                  </ThemedText>
+                  <DeckColorPicker
+                    deck={deckOf(expandedPodiumRow.playerId)}
+                    onToggle={(field) => handleColorToggle(expandedPodiumRow.playerId, field)}
+                  />
+                </View>
+              )}
+            </View>
+          )}
+
+          {listRows.length > 0 && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: spacing['2'],
+                paddingBottom: spacing['1'],
+                borderBottomWidth: 1,
+                borderBottomColor: colors.border,
+                marginBottom: spacing['1'],
+              }}
+            >
+              <ThemedText style={{ width: 24, fontSize: 10, color: colors.textMuted, textAlign: 'center' }}>#</ThemedText>
+              <ThemedText style={{ flex: 1, fontSize: 10, color: colors.textMuted, marginLeft: spacing['3'] }}>PLAYER</ThemedText>
+              <ThemedText style={{ fontSize: 10, color: colors.textMuted, width: 40, textAlign: 'center' }}>W-D-L</ThemedText>
+              <ThemedText style={{ fontSize: 10, color: colors.textMuted, width: 28, textAlign: 'right' }}>PTS</ThemedText>
+            </View>
+          )}
 
           <View style={{ gap: 2 }}>
-            {standings.map((row) => {
+            {listRows.map((row) => {
               const player = playerMap.get(row.playerId);
               const pc = player?.profile_customization;
               const isExpanded = expandedPlayerId === row.playerId;
@@ -360,6 +399,14 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
             <ThemedText variant="muted">No rounds.</ThemedText>
           ) : (
             <View style={{ gap: spacing['3'] }}>
+              {lastRound && !roundConcluded && (
+                <RoundProgress
+                  round={lastRound.round_number}
+                  totalRounds={MAX_ROUNDS}
+                  reported={lastRoundRealMatches.filter((m) => m.score_1 + m.score_2 > 0).length}
+                  matches={lastRoundRealMatches.length}
+                />
+              )}
               {draftRounds.map((round) => {
                 const isCollapsed = collapsedRounds.has(round.id);
                 const isLastCompleted = round.id === lastCompletedRound?.id;
@@ -383,33 +430,27 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
                     </Pressable>
                     {!isCollapsed && (
                       <View style={{ gap: spacing['3'] }}>
-                        {roundMatches.map((match) => {
-                          if (match.player_1_id === match.player_2_id) {
-                            return (
-                              <ByeCard
-                                key={match.id}
-                                playerName={playerMap.get(match.player_1_id)?.name ?? '?'}
-                              />
-                            );
-                          }
-                          return (
+                        {roundMatches
+                          .filter((m) => m.player_1_id !== m.player_2_id)
+                          .map((match, i) => (
                             <MatchCard
                               key={match.id}
                               match={match}
-                              player1Name={playerMap.get(match.player_1_id)?.name ?? '?'}
-                              player2Name={playerMap.get(match.player_2_id)?.name ?? '?'}
-                              player1AvatarUrl={playerMap.get(match.player_1_id)?.profile_customization?.avatar_url}
-                              player1CropX={playerMap.get(match.player_1_id)?.profile_customization?.crop_x}
-                              player1CropY={playerMap.get(match.player_1_id)?.profile_customization?.crop_y}
-                              player2AvatarUrl={playerMap.get(match.player_2_id)?.profile_customization?.avatar_url}
-                              player2CropX={playerMap.get(match.player_2_id)?.profile_customization?.crop_x}
-                              player2CropY={playerMap.get(match.player_2_id)?.profile_customization?.crop_y}
+                              table={i + 1}
+                              player1={playerMap.get(match.player_1_id)}
+                              player2={playerMap.get(match.player_2_id)}
+                              deck1={deckOf(match.player_1_id)}
+                              deck2={deckOf(match.player_2_id)}
                               onSave={handleUpdateMatch}
                               readonly={round.id !== lastRound?.id || roundConcluded}
                               onTrackerPress={() => handleTrackerPress(match.id, match.player_1_id, match.player_2_id)}
                             />
-                          );
-                        })}
+                          ))}
+                        {roundMatches
+                          .filter((m) => m.player_1_id === m.player_2_id)
+                          .map((match) => (
+                            <ByeCard key={match.id} player={playerMap.get(match.player_1_id)} />
+                          ))}
                         {isLastCompleted && !addingRound && (
                           <ThemedPressable
                             label="Undo Round"

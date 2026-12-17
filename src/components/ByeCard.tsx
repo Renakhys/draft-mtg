@@ -1,57 +1,38 @@
 import { View } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
+import { avatarProps } from '../lib/player';
+import type { Player } from '../types/types';
+import { Avatar } from './Avatar';
 import { ThemedText } from './ThemedText';
-import { ThemedView } from './ThemedView';
 
-export function ByeCard({ playerName }: { playerName: string }) {
-  const { colors, spacing, radius } = useTheme();
+/** A bye: quiet dashed row (the player rests and gets an automatic 2–0 win). */
+export function ByeCard({ player }: { player?: Player }) {
+  const { colors, spacing, radius, size, typography } = useTheme();
   return (
-    <ThemedView
-      variant="surface"
+    <View
       style={{
-        borderRadius: radius.xl,
-        borderWidth: 1,
-        borderColor: colors.border,
-        overflow: 'hidden',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing['3'],
+        paddingVertical: spacing['2'],
+        paddingHorizontal: spacing['3'],
+        borderRadius: radius.lg,
+        borderCurve: 'continuous',
+        borderWidth: size.hairline,
+        borderStyle: 'dashed',
+        borderColor: colors.borderStrong,
       }}
     >
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          minHeight: 56,
-          paddingHorizontal: spacing['4'],
-          gap: spacing['3'],
-        }}
-      >
-        <ThemedText
-          numberOfLines={1}
-          style={{ flex: 1, fontSize: 14, fontWeight: '600', color: colors.text }}
-        >
-          {playerName}
+      <Avatar {...avatarProps(player)} size={size.avatarMd} />
+      <View style={{ flex: 1 }}>
+        <ThemedText style={{ fontSize: typography.size.md, fontWeight: typography.weight.semibold }}>
+          {player?.name ?? '?'}
         </ThemedText>
-        <View
-          style={{
-            backgroundColor: colors.primary + '22',
-            borderRadius: 6,
-            paddingHorizontal: 10,
-            paddingVertical: 4,
-            borderWidth: 1,
-            borderColor: colors.primary + '66',
-          }}
-        >
-          <ThemedText
-            style={{ fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 0.5 }}
-          >
-            BYE
-          </ThemedText>
-        </View>
-        <ThemedText
-          style={{ fontSize: 18, fontWeight: '700', color: colors.textMuted }}
-        >
-          2 – 0
-        </ThemedText>
+        <ThemedText variant="caption">Bye this round · automatic 2–0 win</ThemedText>
       </View>
-    </ThemedView>
+      <ThemedText style={{ fontSize: typography.size.lg, fontWeight: typography.weight.bold, color: colors.success }}>
+        +3
+      </ThemedText>
+    </View>
   );
 }

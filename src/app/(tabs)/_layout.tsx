@@ -1,18 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { type ComponentProps, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  Pressable,
   ScrollView,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ThemedText } from '../../components/ThemedText';
+import { FloatingTabBar } from '../../components/FloatingTabBar';
 import { ThemedView } from '../../components/ThemedView';
 import { useTheme } from '../../hooks/useTheme';
 import DraftScreen from './draft';
@@ -25,15 +22,21 @@ const PAGE_KEY = '@nav/page';
 const { width: W } = Dimensions.get('window');
 
 const PAGES = [
-  { key: 'draft',  Screen: DraftScreen,   title: 'Draft',      icon: 'square.grid.2x2' },
-  { key: 'stats',  Screen: StatsScreen,   title: 'Statistics', icon: 'chart.bar.fill' },
-  { key: 'storia', Screen: HistoryScreen, title: 'History',    icon: 'clock.arrow.trianglehead.counterclockwise.rotate.90' },
+  { key: 'draft',  Screen: DraftScreen,   title: 'Draft',      icon: 'grid' },
+  { key: 'stats',  Screen: StatsScreen,   title: 'Statistics', icon: 'stats-chart' },
+  { key: 'storia', Screen: HistoryScreen, title: 'History',    icon: 'time' },
 ] as const;
+
+// Carousel pages + the Tracker (a pushed route)
+const TAB_ITEMS: ComponentProps<typeof FloatingTabBar>['items'] = [
+  ...PAGES.map(({ key, title, icon }) => ({ key, title, icon })),
+  { key: 'tracker', title: 'Tracker', icon: 'heart' },
+];
 
 // ─── Layout ──────────────────────────────────────────────────────────────────
 
 export default function CarouselLayout() {
-  const { colors } = useTheme();
+  const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const scrollRef = useRef<ScrollView>(null);
@@ -76,8 +79,7 @@ export default function CarouselLayout() {
     [persistPage],
   );
 
-  const TAB_H = 49 + insets.bottom;
-
+  
   return (
     <ThemedView style={{ flex: 1 }}>
 
@@ -106,48 +108,17 @@ export default function CarouselLayout() {
         )}
       </View>
 
-      {/* Custom tab bar */}
-      <View
-        style={{
-          height: TAB_H,
-          flexDirection: 'row',
-          backgroundColor: colors.surface,
-          borderTopWidth: 1,
-          borderTopColor: colors.border,
-          paddingBottom: insets.bottom,
-        }}
-      >
-        {PAGES.map(({ key, title, icon }, idx) => {
-          const active = pageIndex === idx;
-          const tint = active ? colors.primary : colors.textMuted;
-          return (
-            <Pressable
-              key={key}
-              onPress={() => navigateTo(idx)}
-              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}
-            >
-              {/* Active indicator — bar at top of tab */}
-              <View style={{
-                position: 'absolute', top: 0, left: '18%', right: '18%',
-                height: 2.5, borderBottomLeftRadius: 2, borderBottomRightRadius: 2,
-                backgroundColor: active ? colors.primary : 'transparent',
-              }} />
-              <SymbolView name={icon as any} size={active ? 23 : 21} tintColor={tint} />
-              <ThemedText style={{ fontSize: 10, fontWeight: active ? '700' : '400', color: tint }}>
-                {title}
-              </ThemedText>
-            </Pressable>
-          );
-        })}
-
-        {/* Tracker — push route, not a carousel page */}
-        <Pressable
-          onPress={() => router.push('/tracker' as any)}
-          style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}
-        >
-          <SymbolView name="heart.fill" size={21} tintColor={colors.textMuted} />
-          <ThemedText style={{ fontSize: 10, color: colors.textMuted }}>Tracker</ThemedText>
-        </Pressable>
+      {/* Floating tab bar — sits in its own footer, so pages need no extra padding */}
+      <View style={{ paddingTop: spacing['2'], paddingBottom: insets.bottom + spacing['2'], backgroundColor: colors.background }}>
+        <FloatingTabBar
+          items={TAB_ITEMS}
+          active={PAGES[pageIndex].key}
+          onSelect={(key) => {
+            const idx = PAGES.findIndex((p) => p.key === key);
+            if (idx >= 0) navigateTo(idx);
+            else if (key === 'tracker') router.push('/tracker');
+          }}
+        />
       </View>
 
     </ThemedView>

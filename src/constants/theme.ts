@@ -377,8 +377,29 @@ const shadow = {
   },
 } as const;
 
+// Podium colours (rank 1-3), identical in every theme
+const medal = {
+  gold: '#E3B341',
+  silver: '#B8C2CC',
+  bronze: '#C7814A',
+} as const;
+
+// Fixed sizes for recurring UI pieces
+const size = {
+  avatarSm: 28,
+  avatarMd: 36,
+  avatarLg: 56,
+  avatarXl: 72,
+  pip: 8,
+  hairline: 1,
+  progress: 4,
+  scoreBox: 36,
+} as const;
+
 export const theme = {
   palette,
+  medal,
+  size,
   colors,
   typography,
   spacing,
