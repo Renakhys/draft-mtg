@@ -11,7 +11,7 @@ import { useTheme } from '../../hooks/useTheme';
 const H_PAD = 6 as const;
 
 export default function HistoryScreen() {
-  const { spacing } = useTheme();
+  const { spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
 
   const completedData = useQuery(api.drafts.completedWithData);
@@ -32,11 +32,13 @@ export default function HistoryScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={{ gap: spacing['1'] }}>
-          <ThemedText variant="title">History</ThemedText>
-          <ThemedText variant="muted">
+          <ThemedText variant="caption" style={{ letterSpacing: 1.2, fontWeight: typography.weight.semibold }}>
             {completedDrafts.length === 0
-              ? 'No completed drafts'
-              : `${completedDrafts.length} completed draft${completedDrafts.length === 1 ? '' : 's'}`}
+              ? 'NO COMPLETED DRAFTS'
+              : `${completedDrafts.length} COMPLETED DRAFT${completedDrafts.length === 1 ? '' : 'S'}`}
+          </ThemedText>
+          <ThemedText style={{ fontSize: typography.size['3xl'], fontWeight: typography.weight.extrabold, letterSpacing: -0.5 }}>
+            History
           </ThemedText>
         </View>
 
