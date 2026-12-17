@@ -178,7 +178,7 @@ export default function StatsScreen() {
 
   // Dropdown order: overall ranking first, then players with no completed drafts (A–Z)
   const leaderboard = computeLeaderboard(completedData, players.map((p) => p.id));
-  const ranking = new Map(leaderboard.map((r, i) => [r.playerId, { rank: i + 1, mwr: r.mwr }]));
+  const ranking = new Map(leaderboard.map((r, i) => [r.playerId, { rank: i + 1, mwr: r.mwr, drafts: r.drafts, titles: r.titles }]));
   const orderedPlayers = [
     ...leaderboard.map((r) => playerMap.get(r.playerId)!),
     ...players.filter((p) => !ranking.has(p.id)).sort((a, b) => a.name.localeCompare(b.name)),

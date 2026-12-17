@@ -396,10 +396,17 @@ const size = {
   scoreBox: 36,
 } as const;
 
+// Animation durations (ms)
+const motion = {
+  fast: 150, // press / toggle feedback
+  base: 220, // element enter / exit
+} as const;
+
 export const theme = {
   palette,
   medal,
   size,
+  motion,
   colors,
   typography,
   spacing,
