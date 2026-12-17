@@ -60,8 +60,10 @@ export function FirstPlayerPicker({ chosen, names, onDone }: Props) {
   };
 
   useEffect(() => {
-    // floor(progress) % 2 is the lit side; end on JUMPS + chosen so the parity matches
-    progress.value = withTiming(JUMPS + chosen, { duration: SPIN_MS, easing: Easing.out(Easing.cubic) }, (done) => {
+    // floor(progress) % 2 is the lit side. Stop half a step past the last jump: with
+    // ease-out, ending exactly on an integer would land on the winner only at the final
+    // frame, so the light would slow down on the loser and then flip at the reveal.
+    progress.value = withTiming(JUMPS + chosen + 0.5, { duration: SPIN_MS, easing: Easing.out(Easing.cubic) }, (done) => {
       if (done) runOnJS(reveal)();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per mount (the parent remounts with a new key)
