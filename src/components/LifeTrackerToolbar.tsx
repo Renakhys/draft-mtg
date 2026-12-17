@@ -2,14 +2,14 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../hooks/useTheme';
+import { ResultBanner } from './ResultBanner';
 
 interface Props {
   onPlayerEdit: () => void;
@@ -52,14 +52,11 @@ function rollDie(sides: number): number {
 }
 
 function formatResult(label: string, value: number): string {
-  if (label === 'coin') return value === 1 ? 'Testa' : 'Croce';
+  if (label === 'coin') return value === 1 ? 'Heads' : 'Tails';
   return String(value);
 }
 
-function bubbleTitle(label: string): string {
-  if (label === 'coin') return '🪙';
-  return label;
-}
+const RESULT_MS = 2800; // how long a roll result stays on screen
 
 export function LifeTrackerToolbar({
   onPlayerEdit, onUndo, onReset, onExpandedChange, canUndo,
@@ -67,12 +64,12 @@ export function LifeTrackerToolbar({
   const { colors } = useTheme();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>('closed');
-  const [diceResult, setDiceResult] = useState<{ label: string; value: number } | null>(null);
+  const { width: screenW } = useWindowDimensions();
+  // `roll` grows on every throw so the banner remounts and replays its entrance
+  const [diceResult, setDiceResult] = useState<{ label: string; value: number; roll: number } | null>(null);
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const barWidth = useSharedValue(PILL_H);
-  const bubbleScale = useSharedValue(0);
-  const bubbleOpacity = useSharedValue(0);
 
   const applyMode = (next: Mode) => {
     setMode(next);
@@ -84,22 +81,14 @@ export function LifeTrackerToolbar({
   const toggle = () => applyMode(mode === 'closed' ? 'menu' : 'closed');
   const doClose = (fn: () => void) => { applyMode('closed'); fn(); };
 
-  const showBubble = () => {
-    bubbleScale.value = withSpring(1, { damping: 14, stiffness: 280 });
-    bubbleOpacity.value = withTiming(1, { duration: 100 });
-    if (dismissTimer.current) clearTimeout(dismissTimer.current);
-    dismissTimer.current = setTimeout(() => {
-      bubbleOpacity.value = withTiming(0, { duration: 300 });
-      bubbleScale.value = withTiming(0.7, { duration: 300 });
-    }, 2800);
-  };
 
   useEffect(() => () => { if (dismissTimer.current) clearTimeout(dismissTimer.current); }, []);
 
   const handleDie = (entry: DiceEntry) => {
     const value = rollDie(entry.sides);
-    setDiceResult({ label: entry.label, value });
-    showBubble();
+    setDiceResult((prev) => ({ label: entry.label, value, roll: (prev?.roll ?? 0) + 1 }));
+    if (dismissTimer.current) clearTimeout(dismissTimer.current);
+    dismissTimer.current = setTimeout(() => setDiceResult(null), RESULT_MS);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   };
 
@@ -108,34 +97,20 @@ export function LifeTrackerToolbar({
     transform: [{ translateX: -(barWidth.value / 2) }],
   }));
 
-  const BUBBLE_W = 104;
-  const bubbleStyle = useAnimatedStyle(() => ({
-    opacity: bubbleOpacity.value,
-    transform: [{ translateX: -(BUBBLE_W / 2) }, { scale: bubbleScale.value }],
-  }));
 
   const IC = colors.text;
 
   return (
     <View style={styles.wrap} pointerEvents="box-none">
 
-      {/* ── Result bubble ─────────────────────────────────────────── */}
+      {/* ── Roll result: same banner as the first-player roulette ──── */}
       {diceResult && (
-        <Animated.View
-          style={[
-            styles.bubble,
-            { backgroundColor: colors.surface, borderColor: colors.borderStrong, width: BUBBLE_W },
-            bubbleStyle,
-          ]}
-          pointerEvents="none"
-        >
-          <Text style={[styles.bubbleLabel, { color: colors.textMuted }]}>
-            {bubbleTitle(diceResult.label)}
-          </Text>
-          <Text style={[styles.bubbleValue, { color: colors.accent }]}>
-            {formatResult(diceResult.label, diceResult.value)}
-          </Text>
-        </Animated.View>
+        <ResultBanner
+          key={diceResult.roll}
+          caption={diceResult.label === 'coin' ? 'COIN' : diceResult.label.toUpperCase()}
+          title={formatResult(diceResult.label, diceResult.value)}
+          style={{ position: 'absolute', bottom: PILL_H + 10, left: -screenW / 2, width: screenW }}
+        />
       )}
 
       {/* ── Expanding bar ─────────────────────────────────────────── */}
@@ -316,31 +291,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: -0.3,
-  },
-  bubble: {
-    position: 'absolute',
-    bottom: PILL_H + 10,
-    left: 0,
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 8,
-  },
-  bubbleLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-  },
-  bubbleValue: {
-    fontSize: 32,
-    fontWeight: '900',
-    lineHeight: 38,
   },
 });

@@ -1,14 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
-  FadeInDown,
   FadeOut,
-  ZoomIn,
   runOnJS,
   useAnimatedReaction,
   useAnimatedStyle,
@@ -20,6 +17,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../hooks/useTheme';
 import { alpha } from '../lib/color';
+import { ResultBanner } from './ResultBanner';
 import { ThemedText } from './ThemedText';
 
 /** 0 = bottom player, 1 = top player (rotated 180°). */
@@ -144,58 +142,12 @@ function Half({ side, progress, revealed, winner, name, gold }: {
           glow,
         ]}
       />
-      {revealed && winner && <WinnerBanner name={name} gold={gold} />}
-    </View>
-  );
-}
-
-// ─── Winner banner ───────────────────────────────────────────────────────────
-
-/** Full-width band across the winner's half: opens from the centre, then the text rises in. */
-function WinnerBanner({ name, gold }: { name: string; gold: string }) {
-  const { spacing, typography, onArt } = useTheme();
-  const band = [alpha(onArt.scrim, 0), alpha(onArt.scrim, 0.78), alpha(onArt.scrim, 0.78), alpha(onArt.scrim, 0)] as const;
-  const line = [alpha(gold, 0), gold, gold, alpha(gold, 0)] as const;
-  const stops = [0, 0.25, 0.75, 1] as const;
-
-  return (
-    // Between the screen centre and the life total, so the number stays readable
-    <View style={[StyleSheet.absoluteFill, { justifyContent: 'flex-start', paddingTop: '9%' }]}>
-      <Animated.View entering={ZoomIn.duration(320).easing(Easing.out(Easing.cubic))} style={{ transformOrigin: 'center' }}>
-        <LinearGradient colors={line} locations={stops} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 2 }} />
-        <LinearGradient
-          colors={band}
-          locations={stops}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={{ alignItems: 'center', paddingVertical: spacing['4'], gap: spacing['1'] }}
-        >
-          <Animated.View entering={FadeInDown.delay(180).duration(320)} style={{ alignItems: 'center', gap: spacing['1'] }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['2'] }}>
-              <View style={{ width: spacing['6'], height: 1, backgroundColor: gold }} />
-              <ThemedText style={{ fontSize: typography.size.xs, fontWeight: typography.weight.extrabold, letterSpacing: 4, color: gold }}>
-                FIRST PLAYER
-              </ThemedText>
-              <View style={{ width: spacing['6'], height: 1, backgroundColor: gold }} />
-            </View>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={{
-                fontSize: typography.size['4xl'],
-                fontWeight: typography.weight.extrabold,
-                letterSpacing: -0.5,
-                color: onArt.text,
-                textShadowColor: alpha(gold, 0.6),
-                textShadowRadius: 18,
-              }}
-            >
-              {name}
-            </Text>
-          </Animated.View>
-        </LinearGradient>
-        <LinearGradient colors={line} locations={stops} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 2 }} />
-      </Animated.View>
+      {revealed && winner && (
+        // Between the screen centre and the life total, so the number stays readable
+        <View style={[StyleSheet.absoluteFill, { paddingTop: '9%' }]}>
+          <ResultBanner caption="FIRST PLAYER" title={name} />
+        </View>
+      )}
     </View>
   );
 }
