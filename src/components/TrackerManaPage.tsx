@@ -1,9 +1,9 @@
-import { Pressable, Text, View } from 'react-native';
-import { useHoldRepeat } from '../hooks/useHoldRepeat';
+import { Text, View } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 import { alpha } from '../lib/color';
 import type { ManaField } from '../types/lifeTracker';
 import { ThemedText } from './ThemedText';
+import { TrackerTileZones } from './TrackerTileZones';
 
 const SLOTS = ['W', 'U', 'B', 'R', 'G', 'C'] as const;
 
@@ -16,7 +16,7 @@ interface Props {
   compact?: boolean;
 }
 
-/** Mana pool: 3×2 tiles tinted with their colour; top half of a tile adds, bottom half removes. */
+/** Mana pool: tiles tinted with their colour, each with +/− halves (see TrackerTileZones). */
 export function TrackerManaPage({ values, onDelta, width, compact }: Props) {
   const { spacing, typography, onArt } = useTheme();
   const perRow = compact ? 6 : 3;
@@ -46,21 +46,8 @@ function ManaTile({ symbol, width, value, onDelta, compact }: {
   onDelta: (d: number) => void;
 }) {
   const { spacing, radius, typography, onArt, mana, size } = useTheme();
-  const hold = useHoldRepeat(onDelta);
   const { bg, fg } = mana[symbol];
   const active = value > 0;
-
-  const half = (delta: number) => (
-    <Pressable
-      style={({ pressed }) => ({ flex: 1, backgroundColor: pressed ? alpha(onArt.text, 0.08) : 'transparent' })}
-      onPress={() => hold.tap(delta)}
-      onLongPress={() => hold.start(delta)}
-      onPressOut={hold.stop}
-      delayLongPress={300}
-      accessibilityRole="button"
-      accessibilityLabel={`${delta > 0 ? 'Add' : 'Remove'} ${symbol} mana`}
-    />
-  );
 
   return (
     <View
@@ -75,12 +62,8 @@ function ManaTile({ symbol, width, value, onDelta, compact }: {
         backgroundColor: alpha(bg, active ? 0.22 : 0.07),
       }}
     >
-      {half(1)}
-      {half(-1)}
-      <View
-        pointerEvents="none"
-        style={{ position: 'absolute', inset: 0, flexDirection: compact ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: compact ? spacing['1'] : spacing['3'] }}
-      >
+      <TrackerTileZones onStep={onDelta} label={`${symbol} mana`}>
+      <View style={{ flexDirection: compact ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: compact ? spacing['1'] : spacing['3'] }}>
         <View
           style={{
             width: size.avatarMd - spacing['1'],
@@ -106,9 +89,7 @@ function ManaTile({ symbol, width, value, onDelta, compact }: {
           {value}
         </Text>
       </View>
-      {/* +/− hints in the corners */}
-      <Text pointerEvents="none" style={{ position: 'absolute', top: spacing['1'], right: spacing['2'], fontSize: typography.size.sm, color: alpha(onArt.text, 0.35) }}>+</Text>
-      <Text pointerEvents="none" style={{ position: 'absolute', bottom: spacing['1'], right: spacing['2'], fontSize: typography.size.sm, color: alpha(onArt.text, 0.35) }}>−</Text>
+      </TrackerTileZones>
     </View>
   );
 }

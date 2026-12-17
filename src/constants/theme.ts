@@ -387,6 +387,7 @@ const medal = {
 
 // Fixed sizes for recurring UI pieces
 const size = {
+  touchMin: 48, // smallest comfortable tap target (one half of a +/− tile)
   avatarSm: 28,
   avatarMd: 36,
   avatarLg: 56,

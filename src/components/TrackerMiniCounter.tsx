@@ -1,10 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { useHoldRepeat } from '../hooks/useHoldRepeat';
+import { Text, View } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 import { alpha } from '../lib/color';
 import { ThemedText } from './ThemedText';
+import { TrackerTileZones } from './TrackerTileZones';
 
 interface Props {
   title: string;
@@ -18,10 +18,9 @@ interface Props {
   height: number;
 }
 
-/** Small tile counter for grids: top half adds, bottom half removes, long press repeats. */
+/** Small tile counter for grids: +/− halves (side by side when wide enough), long press repeats. */
 export function TrackerMiniCounter({ title, subtitle, leading, value, color, lethalAt, onDelta, height }: Props) {
   const { spacing, radius, typography, onArt, counterColor, size } = useTheme();
-  const hold = useHoldRepeat(onDelta);
   const lethal = lethalAt !== undefined && value >= lethalAt;
   const c = lethal ? counterColor.danger : color;
   const active = value > 0;
@@ -39,19 +38,8 @@ export function TrackerMiniCounter({ title, subtitle, leading, value, color, let
         backgroundColor: lethal ? alpha(c, 0.3) : alpha(c, active ? 0.14 : 0.05),
       }}
     >
-      {[1, -1].map((d) => (
-        <Pressable
-          key={d}
-          style={({ pressed }) => ({ flex: 1, backgroundColor: pressed ? alpha(onArt.text, 0.08) : 'transparent' })}
-          onPress={() => hold.tap(d)}
-          onLongPress={() => hold.start(d)}
-          onPressOut={hold.stop}
-          delayLongPress={300}
-          accessibilityRole="button"
-          accessibilityLabel={`${d > 0 ? 'Add' : 'Remove'} ${title}`}
-        />
-      ))}
-      <View pointerEvents="none" style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', padding: spacing['2'], gap: 2 }}>
+      <TrackerTileZones onStep={onDelta} label={title}>
+      <View style={{ alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing['1'], gap: 2, maxWidth: '100%' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['1'], maxWidth: '100%' }}>
           {leading}
           <ThemedText numberOfLines={1} style={{ flexShrink: 1, fontSize: typography.size.xs, lineHeight: 14, fontWeight: typography.weight.bold, color: alpha(onArt.text, 0.85) }}>
@@ -81,9 +69,7 @@ export function TrackerMiniCounter({ title, subtitle, leading, value, color, let
           </ThemedText>
         ) : null}
       </View>
-      {/* +/− hints */}
-      <Text pointerEvents="none" style={{ position: 'absolute', top: spacing['1'], right: spacing['2'], fontSize: typography.size.sm, color: alpha(onArt.text, 0.35) }}>+</Text>
-      <Text pointerEvents="none" style={{ position: 'absolute', bottom: spacing['1'], right: spacing['2'], fontSize: typography.size.sm, color: alpha(onArt.text, 0.35) }}>−</Text>
+      </TrackerTileZones>
     </View>
   );
 }

@@ -58,7 +58,7 @@ export function TrackerRingPage({ level, onSetLevel, compact }: { level: number;
   );
 
   return (
-    <TrackerStepZones onStep={step} color={gold} label="ring level" horizontal={compact} noRepeat>
+    <TrackerStepZones onStep={step} color={gold} label="ring level" horizontal noRepeat>
       {compact ? (
         <View style={{ alignItems: 'center', gap: spacing['2'], paddingHorizontal: spacing['2'] }}>
           {header}

@@ -23,7 +23,7 @@ export function TrackerCounterPage({ def, value, onDelta, compact }: Props) {
   const color = lethal ? counterColor.danger : counterColor[def.field];
 
   return (
-    <TrackerStepZones onStep={onDelta} color={color} label={def.label.toLowerCase()} horizontal={compact}>
+    <TrackerStepZones onStep={onDelta} color={color} label={def.label.toLowerCase()} horizontal>
       <View style={{ alignItems: 'center', gap: compact ? spacing['1'] : spacing['2'] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['2'] }}>
           <View

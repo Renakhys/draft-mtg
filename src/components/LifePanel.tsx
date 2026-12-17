@@ -15,6 +15,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../hooks/useTheme';
+import { alpha } from '../lib/color';
 import {
   CounterField,
   PlayerState,
@@ -112,13 +113,18 @@ export function LifePanel({
   }, [realPages]);
   const LOOP_OFFSET = realPages.length > 1 ? 1 : 0;
 
-  // Reset scroll when overlay opens
+  // Opening: draw only the current page first, the neighbours one frame later (they're
+  // only needed once a swipe starts). Closing: reset to the first page, so the next
+  // opening starts there with no extra render (the ScrollView's contentOffset matches).
+  const [warm, setWarm] = useState(false);
   useEffect(() => {
     if (showCounterOverlay) {
-      setCounterPage(0);
       prevPagesLengthRef.current = realPages.length;
-      scrollRef.current?.scrollTo({ x: LOOP_OFFSET * width, animated: false });
+      const id = requestAnimationFrame(() => setWarm(true));
+      return () => cancelAnimationFrame(id);
     }
+    setWarm(false);
+    setCounterPage(0);
   }, [showCounterOverlay]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // useLayoutEffect: update page index BEFORE paint when toggling counters
@@ -224,21 +230,24 @@ export function LifePanel({
       <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
 
       {/* 3. Life tap zones */}
-      <View style={[StyleSheet.absoluteFill, { flexDirection: 'column' }]}
+      {/* left half removes, right half adds (panels are always wider than tall enough) */}
+      <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}
         pointerEvents={showCounterOverlay ? 'none' : 'box-none'}>
-        <Pressable style={({ pressed }) => [styles.lifeZone, pressed && { backgroundColor: 'rgba(255,255,255,0.06)' }]}
-          onPress={() => { handleDelta(1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-          onLongPress={() => startRepeat(5)} onPressOut={stopRepeat} delayLongPress={300} />
-        <Pressable style={({ pressed }) => [styles.lifeZone, pressed && { backgroundColor: 'rgba(255,255,255,0.06)' }]}
+        <Pressable style={({ pressed }) => [styles.lifeZone, pressed && { backgroundColor: alpha(onArt.text, 0.06) }]}
           onPress={() => { handleDelta(-1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-          onLongPress={() => startRepeat(-5)} onPressOut={stopRepeat} delayLongPress={300} />
+          onLongPress={() => startRepeat(-5)} onPressOut={stopRepeat} delayLongPress={300}
+          accessibilityRole="button" accessibilityLabel={`Remove life from ${player.name}`} />
+        <Pressable style={({ pressed }) => [styles.lifeZone, pressed && { backgroundColor: alpha(onArt.text, 0.06) }]}
+          onPress={() => { handleDelta(1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+          onLongPress={() => startRepeat(5)} onPressOut={stopRepeat} delayLongPress={300}
+          accessibilityRole="button" accessibilityLabel={`Add life to ${player.name}`} />
       </View>
 
       {/* 4. Life arrows */}
       {!showCounterOverlay && (
-        <View style={[StyleSheet.absoluteFill, { flexDirection: 'column' }]} pointerEvents="none">
-          <View style={styles.lifeZone}><ThemedText style={styles.zoneHint}>▲</ThemedText></View>
-          <View style={styles.lifeZone}><ThemedText style={styles.zoneHint}>▼</ThemedText></View>
+        <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: compact ? 40 : 24 /* compact: clear the centre toolbar */ }]} pointerEvents="none">
+          <Text style={styles.zoneHint}>−</Text>
+          <Text style={styles.zoneHint}>+</Text>
         </View>
       )}
 
@@ -269,9 +278,13 @@ export function LifePanel({
         <View style={[StyleSheet.absoluteFill, styles.overlay]}>
           <ScrollView ref={scrollRef} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
             style={{ width, flex: 1 }} scrollEventThrottle={16}
+            contentOffset={{ x: LOOP_OFFSET * width, y: 0 }}
             onMomentumScrollEnd={e => handleMomentumEnd(e.nativeEvent.contentOffset.x)}>
             {extendedPages.map((page, idx) => (
               <View key={idx} style={{ width, flex: 1 }}>
+                {/* Only the visible page and its neighbours are mounted: opening the menu
+                    used to build every page of every panel at once (~0.7 s with 4 players) */}
+                {(idx === safeCounterPage + LOOP_OFFSET || (warm && Math.abs(idx - (safeCounterPage + LOOP_OFFSET)) <= 1)) && (<>
                 {page.kind === 'cmdDamage' && commanderSources && (
                   <TrackerCommanderPage sources={commanderSources} damage={player.commanderDamage ?? {}}
                     onDelta={(k, d) => onCommanderDamage?.(k, d)} compact={compact} />
@@ -299,6 +312,7 @@ export function LifePanel({
                     ringEnabled={ringEnabled} onToggleRing={onToggleRing}
                     monarchEnabled={monarchEnabled} onToggleMonarch={onToggleMonarch} />
                 )}
+                </>)}
               </View>
             ))}
           </ScrollView>
@@ -344,7 +358,7 @@ export function LifePanel({
 const styles = StyleSheet.create({
   container: { flex: 1 },
   lifeZone: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  zoneHint: { fontSize: 18, opacity: 0.3, color: '#FFFFFF' },
+  zoneHint: { fontSize: 28, fontWeight: '300', opacity: 0.35, color: '#FFFFFF' },
   lifeContainer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   lifeText: { fontSize: 96, fontWeight: '900', textShadowColor: 'rgba(0,0,0,0.9)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 12, letterSpacing: -2 },
   cornerIcons: { position: 'absolute', top: 12, right: 12, gap: 4 },
