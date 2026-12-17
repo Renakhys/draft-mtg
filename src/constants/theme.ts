@@ -315,6 +315,7 @@ const typography = {
     '2xl': 24,
     '3xl': 30,
     '4xl': 36,
+    display: 84, // big counters in the life tracker
   },
   weight: {
     regular: '400' as const,
@@ -404,6 +405,27 @@ const onArt = {
   shadow: 'rgba(0, 0, 0, 0.8)',
 } as const;
 
+// Life tracker: one accent per counter (fixed, drawn over card art)
+const counterColor = {
+  poison: '#7BD35A',
+  energy: '#F2C94C',
+  experience: '#B59CFF',
+  rad: '#C6F04A',
+  cmdDamage: '#FF6B5B',
+  commanderCasts: '#E3B341',
+  danger: '#E74C3C',
+} as const;
+
+// Mana symbols (background + glyph colour)
+const mana = {
+  W: { bg: '#F0EBD4', fg: '#1A1200' },
+  U: { bg: '#0E68AB', fg: '#FFFFFF' },
+  B: { bg: '#2C2236', fg: '#FFFFFF' },
+  R: { bg: '#C0392B', fg: '#FFFFFF' },
+  G: { bg: '#00733E', fg: '#FFFFFF' },
+  C: { bg: '#7B7A78', fg: '#FFFFFF' },
+} as const;
+
 // Animation durations (ms)
 const motion = {
   fast: 150, // press / toggle feedback
@@ -416,6 +438,8 @@ export const theme = {
   size,
   motion,
   onArt,
+  counterColor,
+  mana,
   colors,
   typography,
   spacing,

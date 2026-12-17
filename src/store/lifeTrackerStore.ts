@@ -19,7 +19,7 @@ const UNDO_LIMIT = 20;
 function makePlayer(name: string, background: PanelBackground, life: number): PlayerState {
   return {
     name, life,
-    poison: 0, energy: 0, experience: 0, rad: 0,
+    poison: 0, energy: 0, experience: 0, rad: 0, cmdDamage: 0, commanderCasts: 0,
     manaW: 0, manaU: 0, manaB: 0, manaR: 0, manaG: 0, manaC: 0,
     ringLevel: 0,
     commanderDamage: {}, background,
@@ -126,7 +126,7 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
             players: session.players.map(p => ({
               ...p,
               life: session.config.startingLife,
-              poison: 0, energy: 0, experience: 0, rad: 0,
+              poison: 0, energy: 0, experience: 0, rad: 0, cmdDamage: 0, commanderCasts: 0,
               manaW: 0, manaU: 0, manaB: 0, manaR: 0, manaG: 0, manaC: 0,
               ringLevel: 0,
               commanderDamage: {},
@@ -145,13 +145,22 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
         const { session } = get();
         if (!session) return;
 
-        const event: LifeEvent = { playerId, delta, field, timestamp: Date.now() };
-        const players = session.players.map((p, i) => {
-          if (i !== playerId) return p;
-          // ?? 0: old persisted sessions may be missing new fields
-          const current = ((p[field] as number | undefined) ?? 0);
-          return { ...p, [field]: Math.max(0, current + delta) };
-        });
+        const p = session.players[playerId];
+        if (!p) return;
+        // ?? 0: old persisted sessions may be missing new fields
+        const current = (p[field] as number | undefined) ?? 0;
+        const applied = Math.max(0, current + delta) - current; // what really changed after clamping
+        if (applied === 0) return;
+
+        const next: PlayerState = { ...p, [field]: current + applied };
+        const event: LifeEvent = { playerId, delta: applied, field, timestamp: Date.now() };
+        // Commander damage is also life loss: keep the two in step (and undo them together)
+        if (field === 'cmdDamage') {
+          const lifeDelta = Math.max(0, p.life - applied) - p.life;
+          next.life = p.life + lifeDelta;
+          event.lifeDelta = lifeDelta;
+        }
+        const players = session.players.map((pl, i) => (i === playerId ? next : pl));
 
         const undoStack = [...session.undoStack, event].slice(-UNDO_LIMIT);
         set({ session: { ...session, players, log: [...session.log, event], undoStack } });
@@ -166,7 +175,9 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
         const players = session.players.map((p, i) => {
           if (i !== last.playerId) return p;
           const current = ((p[last.field] as number | undefined) ?? 0);
-          return { ...p, [last.field]: Math.max(0, current - last.delta) };
+          const reverted = { ...p, [last.field]: Math.max(0, current - last.delta) };
+          if (last.lifeDelta) reverted.life = Math.max(0, reverted.life - last.lifeDelta);
+          return reverted;
         });
 
         set({ session: { ...session, players, undoStack } });

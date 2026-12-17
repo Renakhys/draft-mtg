@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LifePanel } from '../components/LifePanel';
 import { FirstPlayerPicker } from '../components/FirstPlayerPicker';
+import { lostToCounters } from '../lib/trackerCounters';
 import { LifeTrackerToolbar } from '../components/LifeTrackerToolbar';
 import { ScryfallSearch } from '../components/ScryfallSearch';
 import { ThemedText } from '../components/ThemedText';
@@ -422,7 +423,7 @@ export default function TrackerScreen() {
               onDelta={d => applyDelta(1, d, 'life')}
               onCounterDelta={(field, d) => applyDelta(1, d, field)}
               isCritical={session.players[1].life <= CRITICAL_THRESHOLD && session.players[1].life > 0}
-              isDead={session.players[1].life <= 0 || (session.players[1].poison ?? 0) >= 10}
+              isDead={session.players[1].life <= 0 || lostToCounters(session.players[1])}
               showCounterOverlay={toolbarExpanded}
               enabledCounters={enabledCounters[1]}
               onToggleCounter={f => toggleEnabledCounter(1, f)}
@@ -445,7 +446,7 @@ export default function TrackerScreen() {
               onDelta={d => applyDelta(0, d, 'life')}
               onCounterDelta={(field, d) => applyDelta(0, d, field)}
               isCritical={session.players[0].life <= CRITICAL_THRESHOLD && session.players[0].life > 0}
-              isDead={session.players[0].life <= 0 || (session.players[0].poison ?? 0) >= 10}
+              isDead={session.players[0].life <= 0 || lostToCounters(session.players[0])}
               showCounterOverlay={toolbarExpanded}
               enabledCounters={enabledCounters[0]}
               onToggleCounter={f => toggleEnabledCounter(0, f)}

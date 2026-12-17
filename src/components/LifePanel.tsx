@@ -20,53 +20,29 @@ import Animated, {
 import { useTheme } from '../hooks/useTheme';
 import {
   CounterField,
-  ManaField,
   PanelBackground,
   PlayerState,
   SecondaryCounterField,
 } from '../types/lifeTracker';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { COUNTER_DEFS, type CounterDef } from '../lib/trackerCounters';
 import { DeltaOverlay } from './DeltaOverlay';
+import { TrackerCounterChips } from './TrackerCounterChips';
+import { TrackerCounterPage } from './TrackerCounterPage';
+import { TrackerManaPage } from './TrackerManaPage';
+import { TrackerMonarchPage } from './TrackerMonarchPage';
+import { TrackerRingPage } from './TrackerRingPage';
+import { TrackerSettingsPage } from './TrackerSettingsPage';
 import { ThemedText } from './ThemedText';
 
 const SCREEN_W = Dimensions.get('window').width;
-
-// ── Mana slots ────────────────────────────────────────────────────────────────
-const MANA_SLOTS: ReadonlyArray<{ field: ManaField; label: string; bg: string; textColor: string }> = [
-  { field: 'manaW', label: 'W', bg: '#F0EBD4', textColor: '#1A1200' },
-  { field: 'manaU', label: 'U', bg: '#0E68AB', textColor: '#FFF' },
-  { field: 'manaB', label: 'B', bg: '#2C2236', textColor: '#FFF' },
-  { field: 'manaR', label: 'R', bg: '#C0392B', textColor: '#FFF' },
-  { field: 'manaG', label: 'G', bg: '#00733E', textColor: '#FFF' },
-  { field: 'manaC', label: 'C', bg: '#7B7A78', textColor: '#FFF' },
-];
-
-// ── Secondary counters (increment) ───────────────────────────────────────────
-export const ALL_SECONDARY: ReadonlyArray<{
-  field: SecondaryCounterField;
-  label: string;
-  icon: string;
-  alertAt?: number;
-}> = [
-  { field: 'poison', label: 'Poison', icon: '☠', alertAt: 10 },
-  { field: 'energy', label: 'Energy', icon: '⚡' },
-  { field: 'experience', label: 'Experience', icon: '✦' },
-  { field: 'rad', label: 'Rad counters', icon: '☢', alertAt: 10 },
-];
-
-// ── Ring Tempts You levels ────────────────────────────────────────────────────
-const RING_LEVELS = [
-  { n: 1, desc: 'Your Ring-bearer is legendary and can\'t be blocked by creatures with greater power.' },
-  { n: 2, desc: 'Whenever your Ring-bearer attacks, draw a card, then discard a card.' },
-  { n: 3, desc: 'Whenever your Ring-bearer becomes blocked by a creature, that creature\'s controller sacrifices it at the end of combat.' },
-  { n: 4, desc: 'Whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life.' },
-] as const;
 
 // ── Carousel types ────────────────────────────────────────────────────────────
 type CarouselPage =
   | { kind: 'mana' }
   | { kind: 'ring' }
   | { kind: 'monarch' }
-  | { kind: 'counter'; meta: typeof ALL_SECONDARY[number] }
+  | { kind: 'counter'; meta: CounterDef }
   | { kind: 'settings' };
 
 // ── Props ─────────────────────────────────────────────────────────────────────
@@ -101,299 +77,6 @@ function PanelBg({ bg }: { bg: PanelBackground }) {
   return <Image source={{ uri: bg.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />;
 }
 
-// ── Mana cell ─────────────────────────────────────────────────────────────────
-function ManaCell({ label, bg, textColor, value, onDelta }: {
-  label: string; bg: string; textColor: string; value: number; onDelta: (d: number) => void;
-}) {
-  const CELL_W = Math.floor((SCREEN_W - 48 - 20) / 3);
-  return (
-    <View style={[manaS.cell, { width: CELL_W }]}>
-      <Pressable style={({ pressed }) => [manaS.zone, pressed && manaS.pressed]}
-        onPress={() => { onDelta(1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}>
-        <Text style={manaS.arrow}>▲</Text>
-      </Pressable>
-      <View style={manaS.content} pointerEvents="none">
-        <View style={[manaS.symbol, { backgroundColor: bg }]}>
-          <Text style={[manaS.symbolText, { color: textColor }]}>{label}</Text>
-        </View>
-        <Text style={manaS.value}>{value}</Text>
-      </View>
-      <Pressable style={({ pressed }) => [manaS.zone, pressed && manaS.pressed]}
-        onPress={() => { onDelta(-1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}>
-        <Text style={manaS.arrow}>▼</Text>
-      </Pressable>
-    </View>
-  );
-}
-const manaS = StyleSheet.create({
-  cell: { height: 96, flexDirection: 'column', borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: '#FFFFFF18' },
-  zone: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  pressed: { backgroundColor: 'rgba(255,255,255,0.1)' },
-  arrow: { fontSize: 9, color: '#FFFFFF40' },
-  content: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  symbol: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  symbolText: { fontSize: 13, fontWeight: '900' },
-  value: { fontSize: 20, fontWeight: '800', color: '#FAFAFA' },
-});
-
-// ── Mana page ─────────────────────────────────────────────────────────────────
-function ManaPage({ player, onCounterDelta }: { player: PlayerState; onCounterDelta: (f: CounterField, d: number) => void }) {
-  return (
-    <View style={pgS.centered}>
-      <Text style={pgS.pageTitle}>MANA POOL</Text>
-      <View style={manaS2.grid}>
-        {MANA_SLOTS.map(({ field, label, bg, textColor }) => (
-          <ManaCell key={field} label={label} bg={bg} textColor={textColor}
-            value={(player[field] as number | undefined) ?? 0}
-            onDelta={d => onCounterDelta(field, d)} />
-        ))}
-      </View>
-    </View>
-  );
-}
-const manaS2 = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, paddingHorizontal: 24 },
-});
-
-// ── Shared styles for top/bottom zones ────────────────────────────────────────
-// Pattern: Pressable zone (flex:1) x2 FIRST in JSX, contentOverlay LAST.
-// z-order: last child = on top. contentOverlay has pointerEvents="none"
-// so touches pass through to the pressable zones below.
-const zoneS = StyleSheet.create({
-  page: { flex: 1, flexDirection: 'column' },
-  zone: { flex: 1 },
-  pressed: { backgroundColor: 'rgba(255,255,255,0.06)' },
-  // Overlay non interattivo sopra le zone
-  overlay: {
-    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-  },
-  arrowHint: { fontSize: 16, color: '#FFFFFF35', lineHeight: 20 },
-  center: { alignItems: 'center', gap: 8 },
-});
-
-// ── Counter page ──────────────────────────────────────────────────────────────
-function CounterPage({ meta, player, onCounterDelta }: {
-  meta: typeof ALL_SECONDARY[number]; player: PlayerState; onCounterDelta: (f: CounterField, d: number) => void;
-}) {
-  const value = (player[meta.field] as number | undefined) ?? 0;
-  const isAlert = meta.alertAt !== undefined && value >= meta.alertAt;
-  const accent = isAlert ? '#E74C3C' : '#FAFAFA';
-  const dim = isAlert ? '#E74C3CCC' : '#FFFFFF55';
-
-  const repeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const stopRepeat = () => { if (repeatRef.current) { clearInterval(repeatRef.current); repeatRef.current = null; } };
-  const startRepeat = (delta: number) => {
-    onCounterDelta(meta.field, delta);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    repeatRef.current = setInterval(() => {
-      onCounterDelta(meta.field, delta);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }, 120);
-  };
-  useEffect(() => () => stopRepeat(), []);
-
-  return (
-    <View style={zoneS.page}>
-      <Pressable style={({ pressed }) => [zoneS.zone, pressed && zoneS.pressed]}
-        onPress={() => { onCounterDelta(meta.field, 1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-        onLongPress={() => startRepeat(1)} onPressOut={stopRepeat} delayLongPress={300} />
-      <Pressable style={({ pressed }) => [zoneS.zone, pressed && zoneS.pressed]}
-        onPress={() => { onCounterDelta(meta.field, -1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-        onLongPress={() => startRepeat(-1)} onPressOut={stopRepeat} delayLongPress={300} />
-      {/* contentOverlay LAST = z-order above zones */}
-      <View style={zoneS.overlay} pointerEvents="none">
-        <Text style={[zoneS.arrowHint, { color: dim }]}>▲</Text>
-        <View style={zoneS.center}>
-          <Text style={[ctrS.icon, { color: dim }]}>{meta.icon}</Text>
-          <Text style={[ctrS.label, { color: dim }]}>{meta.label.toUpperCase()}</Text>
-          <Text style={[ctrS.value, { color: accent }]}>{value}</Text>
-          {isAlert && <Text style={ctrS.alertText}>⚠ limit: {meta.alertAt}</Text>}
-        </View>
-        <Text style={[zoneS.arrowHint, { color: dim }]}>▼</Text>
-      </View>
-    </View>
-  );
-}
-const ctrS = StyleSheet.create({
-  icon: { fontSize: 36 },
-  label: { fontSize: 11, fontWeight: '700', letterSpacing: 2 },
-  value: { fontSize: 80, fontWeight: '900', lineHeight: 88 },
-  alertText: { fontSize: 11, color: '#E74C3C' },
-});
-
-// ── Ring page ─────────────────────────────────────────────────────────────────
-function RingPage({ ringLevel, onSetRingLevel }: { ringLevel: number; onSetRingLevel: (l: number) => void }) {
-  return (
-    <View style={zoneS.page}>
-      <Pressable style={({ pressed }) => [zoneS.zone, pressed && zoneS.pressed]}
-        onPress={() => { if (ringLevel < 4) { onSetRingLevel(ringLevel + 1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } }} />
-      <Pressable style={({ pressed }) => [zoneS.zone, pressed && zoneS.pressed]}
-        onPress={() => { if (ringLevel > 0) { onSetRingLevel(ringLevel - 1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } }} />
-      {/* contentOverlay LAST = z-order above zones */}
-      <View style={zoneS.overlay} pointerEvents="none">
-        <Text style={zoneS.arrowHint}>▲</Text>
-        <View style={zoneS.center}>
-          {/* Golden circle instead of ring emoji */}
-          <View style={ringS.ringIcon}>
-            <View style={ringS.ringInner} />
-          </View>
-          <Text style={pgS.pageTitle}>RING TEMPTS YOU</Text>
-          <View style={ringS.pipRow}>
-            {[1, 2, 3, 4].map(n => (
-              <View key={n} style={[ringS.pip, ringLevel >= n && ringS.pipActive]} />
-            ))}
-          </View>
-          <View style={ringS.levels}>
-            {RING_LEVELS.map(({ n, desc }) => {
-              const active = ringLevel >= n;
-              return (
-                <View key={n} style={ringS.levelRow}>
-                  <View style={[ringS.bullet, active && ringS.bulletActive]}>
-                    <Text style={[ringS.bulletN, active && ringS.bulletNActive]}>{n}</Text>
-                  </View>
-                  <Text style={[ringS.desc, active && ringS.descActive]} numberOfLines={2}>{desc}</Text>
-                </View>
-              );
-            })}
-          </View>
-        </View>
-        <Text style={zoneS.arrowHint}>▼</Text>
-      </View>
-    </View>
-  );
-}
-const ringS = StyleSheet.create({
-  ringIcon: {
-    width: 36, height: 36, borderRadius: 18,
-    borderWidth: 5, borderColor: '#D4AF37',
-    backgroundColor: 'transparent',
-    shadowColor: '#D4AF37', shadowOpacity: 0.6, shadowRadius: 8, shadowOffset: { width: 0, height: 0 },
-    elevation: 4,
-  },
-  ringInner: {
-    position: 'absolute', top: 5, left: 5, right: 5, bottom: 5,
-    borderRadius: 12, backgroundColor: 'transparent',
-  },
-  pipRow: { flexDirection: 'row', gap: 6 },
-  pip: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#FFFFFF20' },
-  pipActive: { backgroundColor: '#D4AF37' },
-  levels: { width: SCREEN_W - 64, gap: 6 },
-  levelRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  bullet: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: '#FFFFFF30', alignItems: 'center', justifyContent: 'center', marginTop: 1, flexShrink: 0 },
-  bulletActive: { backgroundColor: '#D4AF37', borderColor: '#D4AF37' },
-  bulletN: { fontSize: 9, fontWeight: '900', color: '#FFFFFF55' },
-  bulletNActive: { color: '#1A1200' },
-  desc: { flex: 1, fontSize: 11, color: '#FFFFFF44', lineHeight: 15 },
-  descActive: { color: '#EAD98B' },
-});
-
-// ── Monarch page ──────────────────────────────────────────────────────────────
-function MonarchPage({ playerIndex, monarchId, onClaimMonarch, onReleaseMonarch }: {
-  playerIndex: number; monarchId: number | null; onClaimMonarch: () => void; onReleaseMonarch: () => void;
-}) {
-  const isMonarch = monarchId === playerIndex;
-  const otherHas = monarchId !== null && !isMonarch;
-
-  return (
-    <Pressable style={({ pressed }) => [monS.page, pressed && monS.pressed]}
-      onPress={() => {
-        if (isMonarch) { onReleaseMonarch(); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); }
-        else { onClaimMonarch(); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); }
-      }}>
-      <Text style={[monS.crown, isMonarch && monS.crownActive]}>👑</Text>
-      <Text style={[monS.statusLabel, isMonarch && monS.statusLabelActive]}>
-        {isMonarch ? 'YOU ARE THE MONARCH' : otherHas ? 'ANOTHER PLAYER\nIS THE MONARCH' : 'NO MONARCH'}
-      </Text>
-      <Text style={monS.hint}>
-        {isMonarch ? '— tap to release —' : '— tap to claim —'}
-      </Text>
-      {isMonarch && (
-        <View style={monS.badge}>
-          <Text style={monS.badgeText}>Draw 1 card at the end of your turn</Text>
-        </View>
-      )}
-    </Pressable>
-  );
-}
-const monS = StyleSheet.create({
-  page: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
-  pressed: { backgroundColor: 'rgba(255,255,255,0.04)' },
-  crown: { fontSize: 56, opacity: 0.25 },
-  crownActive: { opacity: 1 },
-  statusLabel: { fontSize: 14, fontWeight: '700', letterSpacing: 1.5, color: '#FFFFFF55', textAlign: 'center', lineHeight: 20 },
-  statusLabelActive: { color: '#D4AF37' },
-  hint: { fontSize: 10, color: '#FFFFFF30', letterSpacing: 0.5 },
-  badge: { paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#D4AF3722', borderRadius: 8, borderWidth: 1, borderColor: '#D4AF3744' },
-  badgeText: { fontSize: 11, color: '#EAD98B', textAlign: 'center' },
-});
-
-// ── Settings page ─────────────────────────────────────────────────────────────
-function SettingsPage({
-  enabledCounters, onToggle,
-  ringEnabled, onToggleRing,
-  monarchEnabled, onToggleMonarch,
-}: {
-  enabledCounters: Set<SecondaryCounterField>;
-  onToggle: (field: SecondaryCounterField) => void;
-  ringEnabled: boolean;
-  onToggleRing: () => void;
-  monarchEnabled: boolean;
-  onToggleMonarch: () => void;
-}) {
-  function Row({ icon, label, on, onPress, global: isGlobal }: {
-    icon: string; label: string; on: boolean; onPress: () => void; global?: boolean;
-  }) {
-    return (
-      <Pressable onPress={() => { onPress(); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-        style={({ pressed }) => [setS.row, on && setS.rowOn, { opacity: pressed ? 0.6 : 1 }]}>
-        <Text style={setS.rowIcon}>{icon}</Text>
-        <View style={{ flex: 1 }}>
-          <Text style={[setS.rowLabel, { color: on ? '#FAFAFA' : '#FFFFFF88' }]}>{label}</Text>
-          {isGlobal && <Text style={setS.globalTag}>all players</Text>}
-        </View>
-        <View style={[setS.pill, on && setS.pillOn]}>
-          <Text style={[setS.pillText, { color: on ? '#0A0A0F' : '#FFFFFF55' }]}>{on ? 'ON' : 'OFF'}</Text>
-        </View>
-      </Pressable>
-    );
-  }
-
-  return (
-    <View style={pgS.centered}>
-      <Text style={pgS.pageTitle}>ADDITIONAL COUNTERS</Text>
-      <View style={setS.list}>
-        {ALL_SECONDARY.map(({ field, label, icon }) => (
-          <Row key={field} icon={icon} label={label}
-            on={enabledCounters.has(field)} onPress={() => onToggle(field)} />
-        ))}
-        <Row icon="○" label="Ring Tempts You" on={ringEnabled} onPress={onToggleRing} />
-        <Row icon="👑" label="Monarca" on={monarchEnabled} onPress={onToggleMonarch} global />
-      </View>
-    </View>
-  );
-}
-const setS = StyleSheet.create({
-  list: { width: SCREEN_W - 48, gap: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: '#FFFFFF20', backgroundColor: '#FFFFFF08', gap: 10 },
-  rowOn: { borderColor: '#FFFFFF44', backgroundColor: '#FFFFFF18' },
-  rowIcon: { fontSize: 16, width: 24, textAlign: 'center', color: '#FAFAFA' },
-  rowLabel: { fontSize: 13, fontWeight: '500' },
-  globalTag: { fontSize: 9, color: '#FFFFFF44', letterSpacing: 0.5 },
-  pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, backgroundColor: '#FFFFFF20' },
-  pillOn: { backgroundColor: '#FAFAFA' },
-  pillText: { fontSize: 11, fontWeight: '700', letterSpacing: 1 },
-});
-
-// ── Generic page styles ───────────────────────────────────────────────────────
-const pgS = StyleSheet.create({
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 },
-  pageTitle: { fontSize: 10, fontWeight: '700', letterSpacing: 2, color: '#FFFFFF55' },
-});
-
 // ── Main LifePanel ────────────────────────────────────────────────────────────
 export function LifePanel({
   player, playerIndex, onDelta, onCounterDelta,
@@ -402,7 +85,7 @@ export function LifePanel({
   monarchEnabled, onToggleMonarch,
   monarchId, onClaimMonarch, onReleaseMonarch, onSetRingLevel,
 }: Props) {
-  const { typography } = useTheme();
+  const { typography, counterColor, medal } = useTheme();
   const [pendingDelta, setPendingDelta] = useState<number | null>(null);
   const [counterPage, setCounterPage] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
@@ -413,7 +96,7 @@ export function LifePanel({
     { kind: 'mana' },
     ...(ringEnabled ? [{ kind: 'ring' as const }] : []),
     ...(monarchEnabled ? [{ kind: 'monarch' as const }] : []),
-    ...ALL_SECONDARY.filter(c => enabledCounters.has(c.field)).map(c => ({ kind: 'counter' as const, meta: c })),
+    ...COUNTER_DEFS.filter(c => enabledCounters.has(c.field)).map(c => ({ kind: 'counter' as const, meta: c })),
     { kind: 'settings' },
   ], [enabledCounters, ringEnabled, monarchEnabled]);
 
@@ -553,11 +236,18 @@ export function LifePanel({
         </View>
       )}
 
+      {/* 5b. Active counters at a glance */}
+      {!showCounterOverlay && (
+        <View style={styles.chips} pointerEvents="none">
+          <TrackerCounterChips player={player} enabled={enabledCounters} ringEnabled={ringEnabled} />
+        </View>
+      )}
+
       {/* 6. Corner icons (skull / crown) — same position */}
       {!showCounterOverlay && (isDead || isMonarch) && (
         <View style={styles.cornerIcons} pointerEvents="none">
-          {isDead && <Text style={styles.cornerIcon}>💀</Text>}
-          {isMonarch && <Text style={styles.cornerIcon}>👑</Text>}
+          {isDead && <MaterialCommunityIcons name="skull" size={28} color={counterColor.danger} />}
+          {isMonarch && <MaterialCommunityIcons name="crown" size={28} color={medal.gold} />}
         </View>
       )}
 
@@ -569,15 +259,22 @@ export function LifePanel({
             onMomentumScrollEnd={e => handleMomentumEnd(e.nativeEvent.contentOffset.x)}>
             {extendedPages.map((page, idx) => (
               <View key={idx} style={styles.page}>
-                {page.kind === 'mana' && <ManaPage player={player} onCounterDelta={onCounterDelta} />}
-                {page.kind === 'ring' && <RingPage ringLevel={ringLevel} onSetRingLevel={onSetRingLevel} />}
-                {page.kind === 'monarch' && (
-                  <MonarchPage playerIndex={playerIndex} monarchId={monarchId}
-                    onClaimMonarch={onClaimMonarch} onReleaseMonarch={onReleaseMonarch} />
+                {page.kind === 'mana' && (
+                  <TrackerManaPage
+                    values={{ manaW: player.manaW, manaU: player.manaU, manaB: player.manaB, manaR: player.manaR, manaG: player.manaG, manaC: player.manaC }}
+                    onDelta={(f, d) => onCounterDelta(f, d)} />
                 )}
-                {page.kind === 'counter' && <CounterPage meta={page.meta} player={player} onCounterDelta={onCounterDelta} />}
+                {page.kind === 'ring' && <TrackerRingPage level={ringLevel} onSetLevel={onSetRingLevel} />}
+                {page.kind === 'monarch' && (
+                  <TrackerMonarchPage isMonarch={monarchId === playerIndex} otherIsMonarch={monarchId !== null && monarchId !== playerIndex}
+                    onClaim={onClaimMonarch} onRelease={onReleaseMonarch} />
+                )}
+                {page.kind === 'counter' && (
+                  <TrackerCounterPage def={page.meta} value={(player[page.meta.field] as number | undefined) ?? 0}
+                    onDelta={d => onCounterDelta(page.meta.field, d)} />
+                )}
                 {page.kind === 'settings' && (
-                  <SettingsPage
+                  <TrackerSettingsPage
                     enabledCounters={enabledCounters} onToggle={onToggleCounter}
                     ringEnabled={ringEnabled} onToggleRing={onToggleRing}
                     monarchEnabled={monarchEnabled} onToggleMonarch={onToggleMonarch} />
@@ -632,6 +329,7 @@ const styles = StyleSheet.create({
   lifeText: { fontSize: 96, fontWeight: '900', textShadowColor: 'rgba(0,0,0,0.9)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 12, letterSpacing: -2 },
   cornerIcons: { position: 'absolute', top: 12, right: 12, gap: 4 },
   cornerIcon: { fontSize: 28 },
+  chips: { position: 'absolute', bottom: 40, left: 16, right: 16 },
   nameRow: { position: 'absolute', bottom: 10, left: 0, right: 0, alignItems: 'center' },
   overlay: { backgroundColor: 'rgba(10,10,15,0.82)', flexDirection: 'column' },
   scroll: { width: SCREEN_W, flex: 1 },

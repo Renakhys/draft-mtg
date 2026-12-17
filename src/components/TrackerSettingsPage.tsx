@@ -1,0 +1,93 @@
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { Pressable, View, useWindowDimensions } from 'react-native';
+import { useTheme } from '../hooks/useTheme';
+import { alpha } from '../lib/color';
+import { COUNTER_DEFS, type CounterIcon } from '../lib/trackerCounters';
+import type { SecondaryCounterField } from '../types/lifeTracker';
+import { ThemedText } from './ThemedText';
+
+interface Props {
+  enabledCounters: Set<SecondaryCounterField>;
+  onToggle: (field: SecondaryCounterField) => void;
+  ringEnabled: boolean;
+  onToggleRing: () => void;
+  monarchEnabled: boolean;
+  onToggleMonarch: () => void;
+}
+
+/** Choose which trackers appear in this player's carousel: a 2-column grid of toggle tiles. */
+export function TrackerSettingsPage(p: Props) {
+  const { spacing, typography, onArt, counterColor, medal } = useTheme();
+  const { width } = useWindowDimensions();
+  const gap = spacing['2'];
+  const tileW = Math.floor((width - spacing['6'] * 2 - gap) / 2);
+
+  const tiles: { key: string; icon: CounterIcon | 'ring' | 'crown'; label: string; color: string; on: boolean; onPress: () => void; note?: string }[] = [
+    ...COUNTER_DEFS.map((d) => ({
+      key: d.field, icon: d.icon, label: d.label, color: counterColor[d.field],
+      on: p.enabledCounters.has(d.field), onPress: () => p.onToggle(d.field),
+    })),
+    { key: 'ring', icon: 'ring', label: 'The Ring', color: medal.gold, on: p.ringEnabled, onPress: p.onToggleRing },
+    { key: 'monarch', icon: 'crown', label: 'Monarch', color: medal.gold, on: p.monarchEnabled, onPress: p.onToggleMonarch, note: 'both players' },
+  ];
+
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing['3'] }}>
+      <ThemedText style={{ fontSize: typography.size.xs, fontWeight: typography.weight.extrabold, letterSpacing: 3, color: alpha(onArt.text, 0.6) }}>
+        TRACKERS
+      </ThemedText>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap, paddingHorizontal: spacing['6'] }}>
+        {tiles.map(({ key, ...t }) => <Tile key={key} {...t} width={tileW} />)}
+      </View>
+    </View>
+  );
+}
+
+function Tile({ icon, label, color, on, onPress, note, width }: {
+  icon: CounterIcon | 'ring' | 'crown'; label: string; color: string; on: boolean; onPress: () => void; note?: string; width: number;
+}) {
+  const { spacing, radius, typography, onArt, size } = useTheme();
+  return (
+    <Pressable
+      onPress={() => { onPress(); Haptics.selectionAsync(); }}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on }}
+      accessibilityLabel={label}
+      style={({ pressed }) => ({
+        width,
+        minHeight: 48,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing['2'],
+        paddingHorizontal: spacing['2'],
+        borderRadius: radius.md,
+        borderCurve: 'continuous',
+        borderWidth: size.hairline,
+        borderColor: on ? alpha(color, 0.6) : alpha(onArt.text, 0.12),
+        backgroundColor: on ? alpha(color, 0.16) : alpha(onArt.text, 0.04),
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <View
+        style={{
+          width: size.avatarSm,
+          height: size.avatarSm,
+          borderRadius: radius.full,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: on ? alpha(color, 0.25) : alpha(onArt.text, 0.06),
+        }}
+      >
+        <MaterialCommunityIcons name={icon} size={typography.size.md} color={on ? color : alpha(onArt.text, 0.4)} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <ThemedText numberOfLines={2} style={{ fontSize: typography.size.sm, lineHeight: 16, fontWeight: typography.weight.semibold, color: on ? onArt.text : alpha(onArt.text, 0.55) }}>
+          {label}
+        </ThemedText>
+        {note && <ThemedText style={{ fontSize: typography.size.xs, lineHeight: 14, color: alpha(onArt.text, 0.4) }}>{note}</ThemedText>}
+      </View>
+      <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={typography.size.lg} color={on ? color : alpha(onArt.text, 0.25)} />
+    </Pressable>
+  );
+}

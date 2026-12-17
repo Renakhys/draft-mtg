@@ -3,7 +3,10 @@ export type PanelBackground =
   | { type: 'gradient'; colors: [string, string] }
   | { type: 'scryfall'; uri: string };
 
-export type SecondaryCounterField = 'poison' | 'energy' | 'experience' | 'rad';
+export type SecondaryCounterField =
+  | 'poison' | 'energy' | 'experience' | 'rad'
+  | 'cmdDamage'       // combat damage taken from the opponent's commander (21 = loss)
+  | 'commanderCasts'; // times this player's commander was cast (tax = 2 × casts)
 
 export type ManaField = 'manaW' | 'manaU' | 'manaB' | 'manaR' | 'manaG' | 'manaC';
 
@@ -14,6 +17,8 @@ export interface LifeEvent {
   delta: number;
   field: CounterField;
   timestamp: number;
+  /** Life change applied together with this event (commander damage also costs life). */
+  lifeDelta?: number;
 }
 
 export interface PlayerState {
@@ -23,6 +28,8 @@ export interface PlayerState {
   energy: number;
   experience: number;
   rad: number;
+  cmdDamage: number;
+  commanderCasts: number;
   manaW: number;
   manaU: number;
   manaB: number;
