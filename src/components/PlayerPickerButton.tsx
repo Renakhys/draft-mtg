@@ -8,14 +8,18 @@ import { Avatar } from './Avatar';
 import { ThemedText } from './ThemedText';
 
 interface Props {
+  /** Players in display order. */
   players: Player[];
+  /** Optional overall rank and match win rate shown next to each player. */
+  ranking?: Map<string, { rank: number; mwr: number }>;
   selectedId: string | null;
   onSelect: (playerId: string) => void;
 }
 
 /** Player selector: a button with the current player that opens a vertical dropdown list. */
-export function PlayerPickerButton({ players, selectedId, onSelect }: Props) {
-  const { colors, spacing, radius, size, typography } = useTheme();
+export function PlayerPickerButton({ players, ranking, selectedId, onSelect }: Props) {
+  const { colors, spacing, radius, size, typography, medal } = useTheme();
+  const medals = [medal.gold, medal.silver, medal.bronze];
   const [open, setOpen] = useState(false);
   const current = players.find((p) => p.id === selectedId);
   return (
@@ -61,8 +65,25 @@ export function PlayerPickerButton({ players, selectedId, onSelect }: Props) {
                 backgroundColor: pressed ? colors.surface : 'transparent',
               })}
             >
+              {ranking && (
+                <ThemedText
+                  style={{
+                    width: spacing['5'],
+                    textAlign: 'center',
+                    fontWeight: typography.weight.extrabold,
+                    color: medals[(ranking.get(p.id)?.rank ?? 0) - 1] ?? colors.textMuted,
+                  }}
+                >
+                  {ranking.get(p.id)?.rank ?? '–'}
+                </ThemedText>
+              )}
               <Avatar {...avatarProps(p)} size={size.avatarSm} />
               <ThemedText style={{ flex: 1, fontSize: typography.size.md }}>{p.name}</ThemedText>
+              {ranking?.has(p.id) && (
+                <ThemedText variant="caption" style={{ fontVariant: ['tabular-nums'] }}>
+                  {Math.round(ranking.get(p.id)!.mwr * 100)}%
+                </ThemedText>
+              )}
               {p.id === selectedId && <Ionicons name="checkmark" size={typography.size.lg} color={colors.primary} />}
             </Pressable>
           ))}

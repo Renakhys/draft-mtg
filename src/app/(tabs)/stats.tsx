@@ -28,7 +28,7 @@ import { ThemePicker } from '../../components/ThemePicker';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
 import { useTheme } from '../../hooks/useTheme';
-import { computePlayerStats } from '../../lib/playerStats';
+import { computeLeaderboard, computePlayerStats } from '../../lib/playerStats';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const SHEET_HEIGHT = SCREEN_HEIGHT * 0.88;
@@ -138,7 +138,7 @@ export default function StatsScreen() {
   }));
 
   useEffect(() => {
-    if (selectedPlayerId == null && players.length > 0) setSelectedPlayerId(players[0].id);
+    if (selectedPlayerId == null && players.length > 0) setSelectedPlayerId(leaderboard[0]?.playerId ?? players[0].id);
   }, [players.length, selectedPlayerId]);
 
   const saveName = async () => {
@@ -175,6 +175,14 @@ export default function StatsScreen() {
 
   const completedDrafts = completedData.map((d) => d.draft);
   const playerMap = new Map(players.map((p) => [p.id, p]));
+
+  // Dropdown order: overall ranking first, then players with no completed drafts (A–Z)
+  const leaderboard = computeLeaderboard(completedData, players.map((p) => p.id));
+  const ranking = new Map(leaderboard.map((r, i) => [r.playerId, { rank: i + 1, mwr: r.mwr }]));
+  const orderedPlayers = [
+    ...leaderboard.map((r) => playerMap.get(r.playerId)!),
+    ...players.filter((p) => !ranking.has(p.id)).sort((a, b) => a.name.localeCompare(b.name)),
+  ];
   const stats = selectedPlayerId == null ? null : computePlayerStats(completedData, selectedPlayerId);
   const hasData = stats != null && stats.drafts > 0;
   const selectedPlayer = selectedPlayerId != null ? playerMap.get(selectedPlayerId) : undefined;
@@ -217,7 +225,7 @@ export default function StatsScreen() {
 
         {/* Player selector — vertical dropdown (a horizontal list would fight the tab swipe) */}
         {players.length > 0 && (
-          <PlayerPickerButton players={players} selectedId={selectedPlayerId} onSelect={setSelectedPlayerId} />
+          <PlayerPickerButton players={orderedPlayers} ranking={ranking} selectedId={selectedPlayerId} onSelect={setSelectedPlayerId} />
         )}
 
         {selectedPlayer != null && stats != null && (
