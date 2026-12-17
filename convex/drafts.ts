@@ -1,6 +1,7 @@
 import { mutation, query } from './_generated/server';
 import { v } from 'convex/values';
 import type { Id } from './_generated/dataModel';
+import { generatePairings, standingsFromMatches, validatePairings } from '../src/lib/draftEngine';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -310,26 +311,64 @@ export const complete = mutation({
 
 // ─── Round mutations ──────────────────────────────────────────────────────────
 
+/**
+ * Create the next Swiss round. Pairings are computed HERE, inside the
+ * transaction, from the matches stored in the DB: the client can't send
+ * stale/wrong pairings, and two concurrent calls (double tap, two devices)
+ * can't create the same round twice.
+ * `pairings` is accepted only for compatibility with older app builds and ignored.
+ */
 export const addRoundWithMatches = mutation({
   args: {
     draftId: v.id('drafts'),
     roundNumber: v.number(),
-    pairings: v.array(v.array(v.id('players'))),
+    pairings: v.optional(v.array(v.array(v.id('players')))),
   },
-  handler: async (ctx, { draftId, roundNumber, pairings }) => {
+  handler: async (ctx, { draftId, roundNumber }) => {
+    const draft = await ctx.db.get(draftId);
+    if (!draft) throw new Error('Draft not found');
+    if (draft.completed) throw new Error('Draft already completed');
+
+    const existingRounds = await ctx.db
+      .query('rounds')
+      .withIndex('by_draft', (q) => q.eq('draft_id', draftId))
+      .collect();
+    existingRounds.sort((a, b) => a.round_number - b.round_number);
+
+    // Idempotent: the round already exists (double tap / other device) → return it.
+    const already = existingRounds.find((r) => r.round_number === roundNumber);
+    if (already) return mapRound(already);
+
+    const last = existingRounds[existingRounds.length - 1];
+    if (!last || last.round_number !== roundNumber - 1) {
+      throw new Error(`Cannot create round ${roundNumber}: previous round missing`);
+    }
+    if (!last.completed) throw new Error('Previous round is not completed');
+
+    const allMatches = (
+      await Promise.all(
+        existingRounds.map((r) =>
+          ctx.db.query('matches').withIndex('by_round', (q) => q.eq('round_id', r._id)).collect(),
+        ),
+      )
+    ).flat().map(mapMatch);
+
+    const playerIds = draft.player_ids as string[];
+    const pairings = generatePairings(standingsFromMatches(playerIds, allMatches), allMatches);
+    const invalid = validatePairings(playerIds, pairings);
+    if (invalid) throw new Error(`Invalid pairings: ${invalid}`);
+
     const roundId = await ctx.db.insert('rounds', {
       draft_id: draftId,
       round_number: roundNumber,
       completed: false,
     });
 
-    for (const pair of pairings) {
-      const p1 = pair[0];
-      const p2 = pair[1];
+    for (const [p1, p2] of pairings) {
       await ctx.db.insert('matches', {
         round_id: roundId,
-        player_1_id: p1,
-        player_2_id: p2,
+        player_1_id: p1 as Id<'players'>,
+        player_2_id: p2 as Id<'players'>,
         score_1: p1 === p2 ? 2 : 0,
         score_2: 0,
       });

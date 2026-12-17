@@ -132,46 +132,134 @@ export function standingsFromMatches(
   return sortAndRank(rows);
 }
 
+const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
 /**
- * Swiss pairings: pair by current standings, preferring opponents not yet faced.
- * Falls back to the closest-ranked unpaired opponent when rematches are unavoidable.
+ * Swiss pairings.
+ *
+ * Priorities, in order:
+ *   1. as few rematches as possible (zero whenever a rematch-free pairing exists);
+ *   2. no player receives a second bye if avoidable;
+ *   3. players are paired as close as possible in the standings
+ *      (top-down, the bye goes to the lowest-ranked eligible player).
+ *
+ * A greedy top-down pass is NOT enough: it can pair the top players in a way
+ * that leaves the last two players with an unavoidable rematch, even though a
+ * rematch-free pairing exists. We therefore backtrack over the standings order
+ * (branch and bound on the number of rematches). Draft pods are small (≤ ~12),
+ * and the search stops at the first rematch-free solution, so this is cheap.
  */
 export function generatePairings(
   standings: StandingsRow[],
   playedMatches: Match[],
 ): Pairing[] {
-  // Exclude bye matches from the "already faced" set
   const faced = new Set(
     playedMatches
       .filter((m) => m.player_1_id !== m.player_2_id)
-      .map((m) => [m.player_1_id, m.player_2_id].sort().join('-')),
+      .map((m) => pairKey(m.player_1_id, m.player_2_id)),
   );
-  // Track who received a bye already; prefer giving byes to players who haven't had one
   const hadBye = new Set(
     playedMatches.filter((m) => m.player_1_id === m.player_2_id).map((m) => m.player_1_id),
   );
   const order = standings.map((s) => s.playerId);
-  const used = new Set<string>();
-  const pairings: Pairing[] = [];
 
-  for (const pid of order) {
-    if (used.has(pid)) continue;
-    const opponent =
-      order.find((o) => !used.has(o) && o !== pid && !faced.has([pid, o].sort().join('-'))) ??
-      order.find((o) => !used.has(o) && o !== pid);
-    if (opponent != null) {
-      pairings.push([pid, opponent] as const);
-      used.add(pid);
-      used.add(opponent);
+  // Bye candidates: lowest-ranked first, players without a previous bye first.
+  const byeCandidates: (string | null)[] =
+    order.length % 2 === 0
+      ? [null]
+      : [...order].reverse().sort((a, b) => Number(hadBye.has(a)) - Number(hadBye.has(b)));
+
+  let best: { pairs: Pairing[]; rematches: number; repeatBye: number } | null = null;
+
+  for (const bye of byeCandidates) {
+    const repeatBye = bye != null && hadBye.has(bye) ? 1 : 0;
+    // Candidates are sorted so repeatBye never decreases: once the best has
+    // zero rematches, later candidates cannot improve on it.
+    if (best && best.rematches === 0 && best.repeatBye <= repeatBye) break;
+
+    const pool = order.filter((p) => p !== bye);
+    const bound = best == null ? Infinity : best.repeatBye > repeatBye ? best.rematches + 1 : best.rematches;
+    const found = pairPool(pool, faced, bound);
+    if (found && (best == null || found.rematches < best.rematches ||
+        (found.rematches === best.rematches && repeatBye < best.repeatBye))) {
+      best = {
+        pairs: bye == null ? found.pairs : [...found.pairs, [bye, bye] as const],
+        rematches: found.rematches,
+        repeatBye,
+      };
     }
   }
 
-  // Any unpaired player receives a bye (prefer players who haven't had one yet)
-  const unpaired = order.filter((pid) => !used.has(pid));
-  if (unpaired.length > 0) {
-    const byePlayer = unpaired.find((pid) => !hadBye.has(pid)) ?? unpaired[0];
-    pairings.push([byePlayer, byePlayer] as const);
-  }
+  return best?.pairs ?? [];
+}
 
-  return pairings;
+/**
+ * Pair an even-sized pool (in standings order) minimising rematches.
+ * Returns the first solution in standings-preference order among those with
+ * the minimum number of rematches, or null if none beats `bound`.
+ */
+function pairPool(
+  pool: string[],
+  faced: Set<string>,
+  bound: number,
+): { pairs: Pairing[]; rematches: number } | null {
+  let bestRematches = bound;
+  let bestPairs: Pairing[] | null = null;
+  const used = new Set<string>();
+  const current: Pairing[] = [];
+
+  const search = (rematches: number): boolean => {
+    if (rematches >= bestRematches) return false;
+    const pid = pool.find((p) => !used.has(p));
+    if (pid == null) {
+      bestRematches = rematches;
+      bestPairs = [...current];
+      return rematches === 0; // perfect: stop the whole search
+    }
+    used.add(pid);
+    const rest = pool.filter((o) => !used.has(o));
+    // Try fresh opponents first (closest in standings), then rematches.
+    const fresh = rest.filter((o) => !faced.has(pairKey(pid, o)));
+    const repeat = rest.filter((o) => faced.has(pairKey(pid, o)));
+    for (const [opps, cost] of [[fresh, 0], [repeat, 1]] as const) {
+      for (const o of opps) {
+        used.add(o);
+        current.push([pid, o] as const);
+        const done = search(rematches + cost);
+        current.pop();
+        used.delete(o);
+        if (done) { used.delete(pid); return true; }
+      }
+    }
+    used.delete(pid);
+    return false;
+  };
+
+  search(0);
+  // (cast: TS can't see the assignment inside the closure)
+  const pairs = bestPairs as Pairing[] | null;
+  return pairs ? { pairs, rematches: bestRematches } : null;
+}
+
+/**
+ * Validate a round's pairings: every player appears exactly once
+ * (a bye is [p, p]) and at most one bye exists. Returns an error message or null.
+ */
+export function validatePairings(playerIds: string[], pairings: readonly (readonly string[])[]): string | null {
+  const expected = new Set(playerIds);
+  const seen = new Set<string>();
+  let byes = 0;
+  for (const pair of pairings) {
+    if (pair.length !== 2) return 'Each pairing must have exactly two entries';
+    const [a, b] = pair;
+    if (!expected.has(a) || !expected.has(b)) return 'Pairing contains a player not in the draft';
+    if (a === b) byes++;
+    for (const p of a === b ? [a] : [a, b]) {
+      if (seen.has(p)) return 'A player appears in more than one pairing';
+      seen.add(p);
+    }
+  }
+  if (byes > 1) return 'More than one bye in a round';
+  if (seen.size !== expected.size) return 'Not every player has been paired';
+  return null;
 }

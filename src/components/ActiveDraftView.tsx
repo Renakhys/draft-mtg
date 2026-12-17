@@ -14,7 +14,7 @@ import { ThemedPressable } from './ThemedPressable';
 import { ThemedText } from './ThemedText';
 import { ThemedView } from './ThemedView';
 import { useTheme } from '../hooks/useTheme';
-import { generatePairings, standingsFromMatches, standingsFromStats } from '../lib/draftEngine';
+import { standingsFromMatches, standingsFromStats } from '../lib/draftEngine';
 import type { Draft, Match, Round } from '../types/types';
 
 const H_PAD = 6 as const;
@@ -129,11 +129,10 @@ export function ActiveDraftView({ draft }: { draft: Draft }) {
         setRoundConcluded(true);
         setCollapsedRounds((prev) => new Set(prev).add(lastRound.id));
       } else {
-        const pairings = generatePairings(standings, allMatches);
+        // Pairings are computed server-side, atomically, from the stored matches.
         await addRoundMutation({
           draftId: draft.id as any,
-          roundNumber: draftRounds.length + 1,
-          pairings: pairings.map(([p1, p2]) => [p1, p2]) as any,
+          roundNumber: lastRound.round_number + 1,
         });
       }
     } finally {
