@@ -1,33 +1,28 @@
-import { Image } from 'expo-image';
 import { useKeepAwake } from 'expo-keep-awake';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
-  TextInput,
   View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LifePanel } from '../components/LifePanel';
 import { FirstPlayerPicker } from '../components/FirstPlayerPicker';
 import { NewGameSetup } from '../components/NewGameSetup';
+import { PlayerEditSheet } from '../components/PlayerEditSheet';
 import { TrackerSeat } from '../components/TrackerSeat';
 import type { CommanderSource } from '../components/TrackerCommanderPage';
 import { alpha } from '../lib/color';
 import { lostToCounters } from '../lib/trackerCounters';
 import { seatLayout } from '../lib/trackerLayout';
 import { LifeTrackerToolbar } from '../components/LifeTrackerToolbar';
-import { ScryfallSearch } from '../components/ScryfallSearch';
 import { ThemedText } from '../components/ThemedText';
 import { useShakeUndo } from '../hooks/useShakeUndo';
 import { useTheme } from '../hooks/useTheme';
 import { castsOf, commanderKey, resolveBackground, useLifeTrackerStore, type NewGameSetup as NewGameSetupValue } from '../store/lifeTrackerStore';
-import { DEFAULT_GAME_CONFIG, PanelBackground, PlayerState, SecondaryCounterField } from '../types/lifeTracker';
+import { DEFAULT_GAME_CONFIG, PlayerState, SecondaryCounterField } from '../types/lifeTracker';
 
 const CRITICAL_THRESHOLD = 5;
 
@@ -46,7 +41,7 @@ function commanderSourcesFor(players: PlayerState[], target: number): CommanderS
     return Array.from({ length: n }, (_, c) => ({
       key: commanderKey(j, c),
       playerName: p.name,
-      background: p.background,
+      background: c === 1 ? (p.background2 ?? p.background) : p.background,
       commanderIndex: c,
       partners: n > 1,
     }));
@@ -93,109 +88,6 @@ function ConfirmModal({
   );
 }
 
-// ─── Rename modal ─────────────────────────────────────────────────────────────
-
-// ─── Player edit modal ────────────────────────────────────────────────────────
-
-function PlayerEditModal({
-  players, initialPlayer, onSave, onSetBackground, onClose,
-}: {
-  players: PlayerState[];
-  initialPlayer: number;
-  onSave: (index: number, name: string) => void;
-  onSetBackground: (index: number, bg: PanelBackground) => void;
-  onClose: () => void;
-}) {
-  const { colors, spacing, radius, typography } = useTheme();
-  const [sel, setSel] = useState(initialPlayer);
-  const [name, setName] = useState(players[initialPlayer].name);
-
-  const switchPlayer = (i: number) => { setSel(i); setName(players[i].name); };
-  const bg = players[sel].background;
-
-  return (
-    <Modal visible transparent statusBarTranslucent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {/* small backdrop → sheet takes almost the whole screen */}
-        <Pressable style={{ height: 60, backgroundColor: 'rgba(0,0,0,0.55)' }} onPress={onClose} />
-        <View style={[styles.editSheet, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-          {/* Header */}
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing['4'] }}>
-            <ThemedText style={{ fontWeight: typography.weight.semibold, fontSize: typography.size.lg }}>
-              Edit player
-            </ThemedText>
-            <Pressable onPress={onClose} hitSlop={12}>
-              <ThemedText style={{ color: colors.textMuted }}>Close</ThemedText>
-            </Pressable>
-          </View>
-
-          {/* Player selection */}
-          <View style={{ flexDirection: 'row', gap: spacing['2'], marginBottom: spacing['4'] }}>
-            {players.map((p, i) => (
-              <Pressable key={i} onPress={() => switchPlayer(i)}
-                style={[styles.playerToggle, {
-                  borderRadius: radius.md,
-                  borderColor: sel === i ? colors.accent : colors.border,
-                  backgroundColor: sel === i ? colors.accent + '20' : 'transparent',
-                }]}>
-                <ThemedText style={{ color: sel === i ? colors.accent : colors.textMuted, fontWeight: typography.weight.semibold }}>
-                  {p.name}
-                </ThemedText>
-              </Pressable>
-            ))}
-          </View>
-
-          {/* Current background */}
-          <View style={[styles.bgPreview, { borderRadius: radius.lg, borderColor: colors.border }]}>
-            {bg.type === 'color' && <View style={[StyleSheet.absoluteFill, { backgroundColor: bg.value }]} />}
-            {bg.type === 'gradient' && (
-              <LinearGradient colors={bg.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-            )}
-            {bg.type === 'scryfall' && (
-              <Image source={{ uri: bg.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
-            )}
-            <View style={{ position: 'absolute', bottom: 6, left: 10 }}>
-              <ThemedText style={{ fontSize: 10, color: '#FFFFFF99', letterSpacing: 0.5 }}>CURRENT BACKGROUND</ThemedText>
-            </View>
-          </View>
-
-          {/* Name */}
-          <View style={{ flexDirection: 'row', gap: spacing['2'], marginBottom: spacing['4'] }}>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              returnKeyType="done"
-              onSubmitEditing={() => onSave(sel, name.trim() || players[sel].name)}
-              style={{
-                flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md,
-                paddingHorizontal: spacing['3'], paddingVertical: spacing['2'],
-                color: colors.text, fontSize: typography.size.md,
-              }}
-              placeholder="Name"
-              placeholderTextColor={colors.textMuted}
-            />
-            <Pressable onPress={() => onSave(sel, name.trim() || players[sel].name)}
-              style={[styles.saveBtn, { backgroundColor: colors.accent, borderRadius: radius.md }]}>
-              <ThemedText style={{ color: '#0A0A0F', fontWeight: typography.weight.bold }}>Save</ThemedText>
-            </Pressable>
-          </View>
-
-          {/* Scryfall */}
-          <ThemedText style={{ color: colors.textMuted, fontSize: typography.size.sm, marginBottom: spacing['2'] }}>
-            Change background — search a card
-          </ThemedText>
-          <View style={{ flex: 1 }}>
-            <ScryfallSearch
-              onSelect={uri => { onSetBackground(sel, { type: 'scryfall', uri }); onClose(); }}
-              bottomPadding={0}
-            />
-          </View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
-}
-
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
 export default function TrackerScreen() {
@@ -219,6 +111,8 @@ export default function TrackerScreen() {
   const undo = useLifeTrackerStore(s => s.undo);
   const setBackground = useLifeTrackerStore(s => s.setBackground);
   const setName = useLifeTrackerStore(s => s.setName);
+  const setPartnerBackground = useLifeTrackerStore(s => s.setPartnerBackground);
+  const swapSeats = useLifeTrackerStore(s => s.swapSeats);
   const setRingLevel = useLifeTrackerStore(s => s.setRingLevel);
   const claimMonarch = useLifeTrackerStore(s => s.claimMonarch);
   const releaseMonarch = useLifeTrackerStore(s => s.releaseMonarch);
@@ -307,8 +201,6 @@ export default function TrackerScreen() {
     playerCount: session?.config.playerCount ?? session?.players.length ?? 2,
     mode: session?.config.mode ?? DEFAULT_GAME_CONFIG.mode,
     startingLife: session?.config.startingLife ?? DEFAULT_GAME_CONFIG.startingLife,
-    commanders: session?.players.map((p) => p.commanders ?? 1) ?? [],
-    names: session?.players.map((p) => p.name) ?? [],
   };
 
   const timerLabel = formatTimer(session?.elapsedMs ?? 0);
@@ -399,11 +291,14 @@ export default function TrackerScreen() {
 
           {/* Player edit modal (name + Scryfall background) */}
           {editPlayer !== null && (
-            <PlayerEditModal
+            <PlayerEditSheet
               players={session.players}
               initialPlayer={editPlayer}
-              onSave={(idx, name) => setName(idx, name)}
+              isCommander={isCommander}
+              onSaveName={(idx, name) => setName(idx, name)}
               onSetBackground={(idx, bg) => setBackground(idx, bg)}
+              onSetPartnerBackground={(idx, bg) => setPartnerBackground(idx, bg)}
+              onSwap={swapSeats}
               onClose={() => setEditPlayer(null)}
             />
           )}

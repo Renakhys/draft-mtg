@@ -11,18 +11,17 @@ const DEFAULT_LIFE: Record<'standard' | 'commander', number> = { standard: 20, c
 
 interface Props {
   /** Current game, to pre-fill the form. */
-  initial: { playerCount: number; mode: GameMode; startingLife: number; commanders: number[]; names: string[] };
+  initial: { playerCount: number; mode: GameMode; startingLife: number };
   onStart: (setup: Setup) => void;
   onCancel?: () => void;
 }
 
-/** Form for a new tracker game: players, format (standard / commander), life, commanders per player. */
+/** Form for a new tracker game: players, format (standard / commander) and starting life. */
 export function NewGameSetup({ initial, onStart, onCancel }: Props) {
   const { colors, spacing, radius, typography } = useTheme();
   const [players, setPlayers] = useState(Math.min(4, Math.max(2, initial.playerCount)));
   const [format, setFormat] = useState<'standard' | 'commander'>(initial.mode === 'commander' ? 'commander' : 'standard');
   const [life, setLife] = useState(initial.startingLife);
-  const [commanders, setCommanders] = useState<number[]>(() => Array.from({ length: 4 }, (_, i) => initial.commanders[i] ?? 1));
 
   const chooseFormat = (f: 'standard' | 'commander') => {
     setFormat(f);
@@ -35,7 +34,6 @@ export function NewGameSetup({ initial, onStart, onCancel }: Props) {
       startingLife: life,
       playerCount: players,
     },
-    commanders: commanders.slice(0, players),
   });
 
   const label = (text: string) => (
@@ -69,29 +67,6 @@ export function NewGameSetup({ initial, onStart, onCancel }: Props) {
         {label('STARTING LIFE')}
         <SegmentedControl options={LIFE_PRESETS.map((n) => ({ value: n, label: String(n) }))} value={life} onChange={setLife} size="sm" />
       </View>
-
-      {format === 'commander' && (
-        <View>
-          {label('COMMANDERS')}
-          <View style={{ gap: spacing['2'] }}>
-            {Array.from({ length: players }, (_, i) => (
-              <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['3'] }}>
-                <ThemedText numberOfLines={1} style={{ flex: 1, fontWeight: typography.weight.semibold }}>
-                  {initial.names[i] ?? `Player ${i + 1}`}
-                </ThemedText>
-                <View style={{ width: 200 }}>
-                  <SegmentedControl
-                    size="sm"
-                    options={[{ value: 1, label: 'Single' }, { value: 2, label: 'Partners' }]}
-                    value={commanders[i]}
-                    onChange={(v) => setCommanders((c) => c.map((x, j) => (j === i ? v : x)))}
-                  />
-                </View>
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
 
       <View style={{ gap: spacing['2'], marginTop: spacing['2'] }}>
         <Pressable

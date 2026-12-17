@@ -1,6 +1,4 @@
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
@@ -19,13 +17,13 @@ import Animated, {
 import { useTheme } from '../hooks/useTheme';
 import {
   CounterField,
-  PanelBackground,
   PlayerState,
   SecondaryCounterField,
 } from '../types/lifeTracker';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { COUNTER_DEFS, type CounterDef } from '../lib/trackerCounters';
 import { DeltaOverlay } from './DeltaOverlay';
+import { PanelArt } from './PanelArt';
 import { COMPACT_HEIGHT } from '../lib/trackerLayout';
 import { TrackerCastsPage } from './TrackerCastsPage';
 import { TrackerCommanderPage, type CommanderSource } from './TrackerCommanderPage';
@@ -78,13 +76,6 @@ interface Props {
   onCommanderDamage?: (sourceKey: string, delta: number) => void;
   casts?: number[];
   onCommanderCast?: (commanderIndex: number, delta: number) => void;
-}
-
-// ── PanelBg ───────────────────────────────────────────────────────────────────
-function PanelBg({ bg }: { bg: PanelBackground }) {
-  if (bg.type === 'color') return <View style={[StyleSheet.absoluteFill, { backgroundColor: bg.value }]} />;
-  if (bg.type === 'gradient') return <LinearGradient colors={bg.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />;
-  return <Image source={{ uri: bg.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />;
 }
 
 // ── Main LifePanel ────────────────────────────────────────────────────────────
@@ -218,7 +209,15 @@ export function LifePanel({
 
       {/* 1. Background */}
       <Animated.View style={[StyleSheet.absoluteFill, snapStyle]}>
-        <PanelBg bg={player.background} />
+        {isCommander && player.background2 ? (
+          // Partners: the two commanders' art side by side
+          <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', gap: 2 }]}>
+            <View style={{ flex: 1 }}><PanelArt bg={player.background} /></View>
+            <View style={{ flex: 1 }}><PanelArt bg={player.background2} /></View>
+          </View>
+        ) : (
+          <PanelArt bg={player.background} />
+        )}
       </Animated.View>
 
       {/* 2. Dark overlay */}

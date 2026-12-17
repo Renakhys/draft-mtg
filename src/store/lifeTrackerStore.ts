@@ -49,8 +49,6 @@ export const commanderKey = (playerIndex: number, commanderIndex: number) => `${
 
 export interface NewGameSetup {
   config: GameConfig;
-  /** Commanders per player (1 or 2); ignored outside commander games. */
-  commanders: number[];
 }
 
 function freshSession(config: GameConfig, players: PlayerState[]): LifeTrackerSession {
@@ -100,6 +98,10 @@ interface LifeTrackerState {
   undo: () => void;
   setBackground: (playerId: number, background: PanelBackground) => void;
   setName: (playerId: number, name: string) => void;
+  /** Second commander art; null removes the partner (and the damage it dealt). */
+  setPartnerBackground: (playerId: number, background: PanelBackground | null) => void;
+  /** Swap two seats: players move with all their counters, damage and preferences. */
+  swapSeats: (a: number, b: number) => void;
   setRingLevel: (playerId: number, level: number) => void;
   claimMonarch: (playerId: number) => void;
   releaseMonarch: () => void;
@@ -126,16 +128,18 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
         set({ session: freshSession(config, players) });
       },
 
-      newGame({ config, commanders }) {
+      newGame({ config }) {
         const prev = get().session?.players ?? [];
-        const isCommander = config.mode === 'commander';
-        const players = Array.from({ length: config.playerCount }, (_, i) =>
-          makePlayer(
+        // One commander each; a second background (set in Edit) makes it partners
+        const players = Array.from({ length: config.playerCount }, (_, i) => ({
+          ...makePlayer(
             prev[i]?.name ?? `Player ${i + 1}`,
             prev[i]?.background ?? defaultBackground(i),
             config.startingLife,
-            isCommander ? Math.min(2, Math.max(1, commanders[i] ?? 1)) : 1,
-          ));
+            prev[i]?.background2 ? 2 : 1,
+          ),
+          background2: prev[i]?.background2,
+        }));
         set({ session: freshSession(config, players) });
       },
 
@@ -258,6 +262,68 @@ export const useLifeTrackerStore = create<LifeTrackerState>()(
         if (!session) return;
         const players = session.players.map((p, i) => (i === playerId ? { ...p, name } : p));
         set({ session: { ...session, players } });
+      },
+
+      setPartnerBackground(playerId, background) {
+        const { session } = get();
+        if (!session?.players[playerId]) return;
+        const removedKey = commanderKey(playerId, 1);
+        const players = session.players.map((p, i) => {
+          if (i === playerId) {
+            const commanders = background ? 2 : 1;
+            const casts = castsOf(p);
+            return {
+              ...p,
+              background2: background ?? undefined,
+              commanders,
+              commanderCasts: Array.from({ length: commanders }, (_, c) => casts[c] ?? 0),
+            };
+          }
+          if (background || !(removedKey in (p.commanderDamage ?? {}))) return p;
+          // the partner is gone: forget the damage it dealt (its life loss stays, like real damage)
+          const { [removedKey]: _gone, ...rest } = p.commanderDamage;
+          return { ...p, commanderDamage: rest };
+        });
+        set({ session: { ...session, players } });
+      },
+
+      swapSeats(a, b) {
+        const { session, enabledCounters, ringEnabled } = get();
+        if (!session || a === b || !session.players[a] || !session.players[b]) return;
+        const mapIdx = (i: number) => (i === a ? b : i === b ? a : i);
+        const mapKey = (k: string) => {
+          const [p, c] = k.split(':');
+          return commanderKey(mapIdx(Number(p)), Number(c));
+        };
+        const players = session.players.map((_, i) => {
+          const p = session.players[mapIdx(i)];
+          const commanderDamage = Object.fromEntries(Object.entries(p.commanderDamage ?? {}).map(([k, v]) => [mapKey(k), v]));
+          return { ...p, commanderDamage };
+        });
+        const mapEvent = (e: LifeEvent): LifeEvent => ({
+          ...e,
+          playerId: mapIdx(e.playerId),
+          key: e.field === 'cmdDamage' && e.key ? mapKey(e.key) : e.key,
+        });
+        const swapArr = <T,>(arr: T[], fill: T) => {
+          const next = [...arr];
+          const va = next[a] ?? fill;
+          next[a] = next[b] ?? fill;
+          next[b] = va;
+          for (let i = 0; i < next.length; i++) next[i] ??= fill;
+          return next;
+        };
+        set({
+          session: {
+            ...session,
+            players,
+            log: session.log.map(mapEvent),
+            undoStack: session.undoStack.map(mapEvent),
+            monarchId: session.monarchId == null ? null : mapIdx(session.monarchId),
+          },
+          enabledCounters: swapArr<SecondaryCounterField[]>(enabledCounters, []),
+          ringEnabled: swapArr(ringEnabled, false),
+        });
       },
 
       setRingLevel(playerId, level) {

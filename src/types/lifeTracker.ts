@@ -41,6 +41,8 @@ export interface PlayerState {
   /** Commander damage taken, per source commander: key "<playerIndex>:<commanderIndex>". */
   commanderDamage: Record<string, number>;
   background: PanelBackground;
+  /** Commander games: second commander's art. Two backgrounds = partners (two commanders). */
+  background2?: PanelBackground;
 }
 
 export type GameMode = '1v1' | 'multiplayer' | 'commander';
