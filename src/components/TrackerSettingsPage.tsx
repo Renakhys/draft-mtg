@@ -38,7 +38,7 @@ export function TrackerSettingsPage(p: Props) {
   ];
 
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: p.compact ? spacing['2'] : spacing['3'] }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: spacing['8'] /* page dots */, gap: p.compact ? spacing['2'] : spacing['3'] }}>
       <ThemedText style={{ fontSize: typography.size.xs, fontWeight: typography.weight.extrabold, letterSpacing: 3, color: alpha(onArt.text, 0.6) }}>
         TRACKERS
       </ThemedText>

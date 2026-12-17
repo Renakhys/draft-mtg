@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useHoldRepeat } from '../hooks/useHoldRepeat';
 import { useTheme } from '../hooks/useTheme';
 import { alpha } from '../lib/color';
+import { FlashPressable } from './FlashPressable';
 
 interface Props {
   onStep: (delta: number) => void;
@@ -26,9 +27,10 @@ export function TrackerTileZones({ onStep, label, children }: Props) {
   return (
     <View style={{ flex: 1, flexDirection: horizontal ? 'row' : 'column' }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       {order.map((d) => (
-        <Pressable
+        <FlashPressable
           key={d}
-          style={({ pressed }) => ({ flex: 1, backgroundColor: pressed ? alpha(onArt.text, 0.08) : 'transparent' })}
+          flashColor={alpha(onArt.text, 0.12)}
+          style={{ flex: 1 }}
           onPress={() => hold.tap(d)}
           onLongPress={() => hold.start(d)}
           onPressOut={hold.stop}
@@ -47,8 +49,7 @@ export function TrackerTileZones({ onStep, label, children }: Props) {
           position: 'absolute',
           inset: 0,
           flexDirection: horizontal ? 'row' : 'column',
-          // horizontal: bottom corners, so the content (a name) keeps the full width
-          alignItems: horizontal ? 'flex-end' : 'center',
+          alignItems: 'center',
           justifyContent: 'space-between',
           paddingHorizontal: horizontal ? spacing['2'] : 0,
           paddingVertical: 2,

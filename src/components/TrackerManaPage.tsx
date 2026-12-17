@@ -25,7 +25,7 @@ export function TrackerManaPage({ values, onDelta, width, compact }: Props) {
   const tileW = Math.floor((width - pad * 2 - gap * (perRow - 1)) / perRow);
 
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: compact ? spacing['2'] : spacing['4'] }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: spacing['8'] /* page dots */, gap: compact ? spacing['2'] : spacing['4'] }}>
       <ThemedText style={{ fontSize: typography.size.xs, fontWeight: typography.weight.extrabold, letterSpacing: 3, color: alpha(onArt.text, 0.6) }}>
         MANA POOL
       </ThemedText>
@@ -53,7 +53,7 @@ function ManaTile({ symbol, width, value, onDelta, compact }: {
     <View
       style={{
         width,
-        height: compact ? 92 : 96,
+        height: compact ? 116 : 96, // compact tiles are narrow: +/− go above and below the content
         borderRadius: radius.lg,
         borderCurve: 'continuous',
         overflow: 'hidden',

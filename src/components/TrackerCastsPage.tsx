@@ -13,7 +13,7 @@ export function TrackerCastsPage({ casts, onDelta, compact }: {
 }) {
   const { spacing, typography, onArt, counterColor } = useTheme();
   return (
-    <View style={{ flex: 1, justifyContent: 'center', gap: compact ? spacing['2'] : spacing['3'], paddingHorizontal: compact ? spacing['10'] : spacing['6'] /* compact: clear the centre toolbar */ }}>
+    <View style={{ flex: 1, justifyContent: 'center', paddingBottom: spacing['8'] /* page dots */, gap: compact ? spacing['2'] : spacing['3'], paddingHorizontal: compact ? spacing['10'] : spacing['6'] /* compact: clear the centre toolbar */ }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing['2'] }}>
         <MaterialCommunityIcons name="shield-crown" size={typography.size.md} color={counterColor.commanderCasts} />
         <ThemedText style={{ fontSize: typography.size.xs, fontWeight: typography.weight.extrabold, letterSpacing: 3, color: alpha(onArt.text, 0.75) }}>
@@ -29,7 +29,7 @@ export function TrackerCastsPage({ casts, onDelta, compact }: {
             value={n}
             color={counterColor.commanderCasts}
             onDelta={(d) => onDelta(i, d)}
-            height={compact ? 112 : 150}
+            height={compact ? 104 : 150}
           />
         ))}
       </View>

@@ -3,14 +3,18 @@ import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 import { alpha } from '../lib/color';
+import type { PanelBackground } from '../types/lifeTracker';
+import { PanelArt } from './PanelArt';
 import { ThemedText } from './ThemedText';
 import { TrackerTileZones } from './TrackerTileZones';
 
 interface Props {
   title: string;
   subtitle?: string;
-  /** Shown left of the title, e.g. the source player's thumbnail. */
+  /** Shown left of the title. */
   leading?: ReactNode;
+  /** Art behind the tile (dimmed), e.g. the commander this damage comes from. */
+  art?: PanelBackground;
   value: number;
   color: string;
   lethalAt?: number;
@@ -19,7 +23,7 @@ interface Props {
 }
 
 /** Small tile counter for grids: +/− halves (side by side when wide enough), long press repeats. */
-export function TrackerMiniCounter({ title, subtitle, leading, value, color, lethalAt, onDelta, height }: Props) {
+export function TrackerMiniCounter({ title, subtitle, leading, art, value, color, lethalAt, onDelta, height }: Props) {
   const { spacing, radius, typography, onArt, counterColor, size } = useTheme();
   const lethal = lethalAt !== undefined && value >= lethalAt;
   const c = lethal ? counterColor.danger : color;
@@ -38,6 +42,14 @@ export function TrackerMiniCounter({ title, subtitle, leading, value, color, let
         backgroundColor: lethal ? alpha(c, 0.3) : alpha(c, active ? 0.14 : 0.05),
       }}
     >
+      {art && (
+        <>
+          <PanelArt bg={art} />
+          {/* dim the art so the number stays readable; tint it once damage is taken */}
+          <View style={{ position: 'absolute', inset: 0, backgroundColor: alpha(onArt.scrim, active ? 0.45 : 0.6) }} />
+          {(active || lethal) && <View style={{ position: 'absolute', inset: 0, backgroundColor: alpha(c, lethal ? 0.35 : 0.15) }} />}
+        </>
+      )}
       <TrackerTileZones onStep={onDelta} label={title}>
       <View style={{ alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing['1'], gap: 2, maxWidth: '100%' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['1'], maxWidth: '100%' }}>

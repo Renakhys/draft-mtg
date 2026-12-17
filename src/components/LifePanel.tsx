@@ -1,7 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -24,6 +23,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { COUNTER_DEFS, type CounterDef } from '../lib/trackerCounters';
 import { DeltaOverlay } from './DeltaOverlay';
+import { FlashPressable } from './FlashPressable';
 import { PanelArt } from './PanelArt';
 import { COMPACT_HEIGHT } from '../lib/trackerLayout';
 import { TrackerCastsPage } from './TrackerCastsPage';
@@ -233,11 +233,11 @@ export function LifePanel({
       {/* left half removes, right half adds (panels are always wider than tall enough) */}
       <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}
         pointerEvents={showCounterOverlay ? 'none' : 'box-none'}>
-        <Pressable style={({ pressed }) => [styles.lifeZone, pressed && { backgroundColor: alpha(onArt.text, 0.06) }]}
+        <FlashPressable style={styles.lifeZone} flashColor={alpha(onArt.text, 0.08)}
           onPress={() => { handleDelta(-1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
           onLongPress={() => startRepeat(-5)} onPressOut={stopRepeat} delayLongPress={300}
           accessibilityRole="button" accessibilityLabel={`Remove life from ${player.name}`} />
-        <Pressable style={({ pressed }) => [styles.lifeZone, pressed && { backgroundColor: alpha(onArt.text, 0.06) }]}
+        <FlashPressable style={styles.lifeZone} flashColor={alpha(onArt.text, 0.08)}
           onPress={() => { handleDelta(1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
           onLongPress={() => startRepeat(5)} onPressOut={stopRepeat} delayLongPress={300}
           accessibilityRole="button" accessibilityLabel={`Add life to ${player.name}`} />
@@ -318,7 +318,7 @@ export function LifePanel({
           </ScrollView>
 
           {/* Dots — real pages; paddingBottom 36 above nameRow */}
-          <View style={styles.dots}>
+          <View style={styles.dots} pointerEvents="none">
             {realPages.map((page, i) => (
               <View key={i} style={[
                 styles.dot,
@@ -366,7 +366,8 @@ const styles = StyleSheet.create({
   chips: { position: 'absolute', bottom: 40, left: 16, right: 16 },
   nameRow: { position: 'absolute', bottom: 10, left: 0, right: 0, alignItems: 'center' },
   overlay: { backgroundColor: 'rgba(10,10,15,0.82)', flexDirection: 'column' },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 7, paddingTop: 10, paddingBottom: 36, alignItems: 'center' },
+  // floats over the pages (no touches) so it doesn't shrink their tap areas
+  dots: { position: 'absolute', left: 0, right: 0, bottom: 36, flexDirection: 'row', justifyContent: 'center', gap: 7, alignItems: 'center' },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF30' },
   dotActive: { width: 18, backgroundColor: '#FFFFFFCC' },
   dotGear: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FFFFFF25' },

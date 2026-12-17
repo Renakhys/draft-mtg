@@ -4,7 +4,6 @@ import { useTheme } from '../hooks/useTheme';
 import { alpha } from '../lib/color';
 import { COMMANDER_LETHAL } from '../lib/trackerCounters';
 import type { PanelBackground } from '../types/lifeTracker';
-import { PlayerBgThumb } from './PlayerBgThumb';
 import { ThemedText } from './ThemedText';
 import { TrackerMiniCounter } from './TrackerMiniCounter';
 
@@ -26,13 +25,13 @@ interface Props {
 
 /** Commander damage taken from every opponent's commander, one tile each (21 from one = loss). */
 export function TrackerCommanderPage({ sources, damage, onDelta, compact }: Props) {
-  const { spacing, typography, onArt, counterColor, size } = useTheme();
+  const { spacing, typography, onArt, counterColor } = useTheme();
   const cols = compact ? sources.length : Math.min(3, sources.length);
   const rows = Math.ceil(sources.length / cols);
-  const tileH = compact ? 112 : rows > 1 ? 120 : 150;
+  const tileH = compact ? 104 : rows > 1 ? 120 : 150;
 
   return (
-    <View style={{ flex: 1, justifyContent: 'center', gap: compact ? spacing['2'] : spacing['3'], paddingHorizontal: compact ? spacing['10'] : spacing['4'] /* compact: clear the centre toolbar */ }}>
+    <View style={{ flex: 1, justifyContent: 'center', paddingBottom: spacing['8'] /* page dots */, gap: compact ? spacing['2'] : spacing['3'], paddingHorizontal: compact ? spacing['10'] : spacing['4'] /* compact: clear the centre toolbar */ }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing['2'] }}>
         <MaterialCommunityIcons name="sword-cross" size={typography.size.md} color={counterColor.cmdDamage} />
         <ThemedText style={{ fontSize: typography.size.xs, fontWeight: typography.weight.extrabold, letterSpacing: 3, color: alpha(onArt.text, 0.75) }}>
@@ -46,7 +45,7 @@ export function TrackerCommanderPage({ sources, damage, onDelta, compact }: Prop
               key={s.key}
               title={s.partners ? `${s.playerName} · ${s.commanderIndex + 1}` : s.playerName}
               subtitle={compact ? undefined : `of ${COMMANDER_LETHAL}`}
-              leading={<PlayerBgThumb background={s.background} size={size.avatarSm / 2 + 2} />}
+              art={s.background}
               value={damage[s.key] ?? 0}
               color={counterColor.cmdDamage}
               lethalAt={COMMANDER_LETHAL}

@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useHoldRepeat } from '../hooks/useHoldRepeat';
 import { useTheme } from '../hooks/useTheme';
 import { alpha } from '../lib/color';
+import { FlashPressable } from './FlashPressable';
 import { TrackerChevron } from './TrackerChevron';
 
 interface Props {
@@ -29,9 +30,10 @@ export function TrackerStepZones({ onStep, color, label, horizontal, noRepeat, c
   return (
     <View style={{ flex: 1, flexDirection: horizontal ? 'row' : 'column' }}>
       {order.map((d) => (
-        <Pressable
+        <FlashPressable
           key={d}
-          style={({ pressed }) => ({ flex: 1, backgroundColor: pressed ? alpha(color, 0.08) : 'transparent' })}
+          flashColor={alpha(color, 0.1)}
+          style={{ flex: 1 }}
           onPress={() => hold.tap(d)}
           onLongPress={noRepeat ? undefined : () => hold.start(d)}
           onPressOut={hold.stop}
